@@ -23,13 +23,11 @@ const MIN_REFRESH_MS = 6 * 60 * 60 * 1000; // GP data updates only a few times d
 const CACHE_NS = 'fairway-gp-v1';
 
 // CelesTrak does not allow cross-origin fetches from the browser, so we never hit
-// it directly. In dev a Vite proxy stands in; in production the same-origin Vercel
-// edge function `/api/gp` proxies + caches it (ADR-010, ADR-014).
+// it directly. Both dev and prod go through the same-origin `/api/gp` endpoint,
+// which fetches CelesTrak server-side and caches it (ADR-010, ADR-014). `astro dev`
+// serves this endpoint locally, so dev and prod behave identically.
 function url(group: string): string {
-  const g = encodeURIComponent(group);
-  return import.meta.env.DEV
-    ? `/celestrak/gp.php?GROUP=${g}&FORMAT=JSON`
-    : `/api/gp?group=${g}`;
+  return `/api/gp?group=${encodeURIComponent(group)}`;
 }
 
 interface CacheMeta { fetchedAt: string; count: number; url: string; }

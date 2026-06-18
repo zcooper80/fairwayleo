@@ -1,9 +1,15 @@
 import type { APIRoute } from 'astro';
+import { gzipSync } from 'node:zlib';
 
 // Server-side proxy for CelesTrak GP data. CelesTrak does not send CORS headers,
 // so the browser cannot fetch it directly; this same-origin endpoint fetches it
 // server-side and caches the result at Vercel's edge (GP updates a few times a
 // day), which also respects CelesTrak's bandwidth limits (DATA.md, ADR-010).
+//
+// The active set is ~6 MB of JSON, which is over Vercel's ~4.5 MB serverless
+// response limit. We gzip the body (orbital data compresses to ~1 MB) so cold,
+// uncached requests succeed reliably instead of failing and degrading to the
+// labelled demo set (ADR-014).
 export const prerender = false;
 
 const ALLOWED = new Set(['active', 'stations', 'oneweb', 'planet', 'iridium-NEXT']);
@@ -27,13 +33,25 @@ export const GET: APIRoute = async ({ url }) => {
       });
     }
     const body = await res.text();
+    // cache at the edge for 6 h, serve stale for a day while revalidating
+    const cacheControl = 'public, s-maxage=21600, stale-while-revalidate=86400';
+
+    // In production (Vercel) gzip to stay under the serverless response limit.
+    // In dev, return plain JSON so the local dev server handles encoding cleanly.
+    if (import.meta.env.PROD) {
+      return new Response(gzipSync(body), {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+          'content-encoding': 'gzip',
+          'vary': 'accept-encoding',
+          'cache-control': cacheControl,
+        },
+      });
+    }
     return new Response(body, {
       status: 200,
-      headers: {
-        'content-type': 'application/json',
-        // cache at the edge for 6 h, serve stale for a day while revalidating
-        'cache-control': 'public, s-maxage=21600, stale-while-revalidate=86400',
-      },
+      headers: { 'content-type': 'application/json', 'cache-control': cacheControl },
     });
   } catch {
     return new Response(JSON.stringify({ error: 'fetch failed' }), {

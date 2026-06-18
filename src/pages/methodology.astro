@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import CaliperDemo from '../components/CaliperDemo.astro';
 import { infoBtn } from '../lib/info';
 
 const title = 'Methodology: how FAIRWAY screens for close approaches';
@@ -56,6 +57,14 @@ const description =
       colour alone.
     </p>
 
+    <h2>See it work</h2>
+    <p>
+      The Clearance Caliper is how FAIRWAY shows that ratio. Two jaws close on the
+      predicted miss distance against a fixed threshold line, so the question (how much
+      room is left) reads at a glance. Drag the miss distance and watch the state move.
+    </p>
+    <CaliperDemo />
+
     <h2>What it does not compute, and why</h2>
     <p>
       FAIRWAY does not report a probability of collision <Fragment set:html={infoBtn('pc')} />. A rigorous
@@ -99,6 +108,24 @@ const description =
       operator pairs this kind of screening with covariance data they hold privately.
     </p>
 
+    <h2>Take the caliper with you</h2>
+    <p>
+      The caliper is a single self-contained HTML file with no dependencies. It carries
+      its own scope note (screening, not collision probability) and follows light or dark
+      automatically. Embed it in a brief or a dashboard, or open it on its own.
+    </p>
+    <div class="embed">
+      <p class="embed__actions">
+        <a class="embed__btn" href="/caliper-widget.html" download>Download the widget</a>
+        <a class="embed__link" href="/caliper-widget.html" target="_blank" rel="noopener">Open it in a new tab</a>
+      </p>
+      <p class="embed__cap">Embed with an iframe:</p>
+      <pre class="embed__code"><code>&lt;iframe src="https://fairwayleo.com/caliper-widget.html"
+  title="FAIRWAY Clearance Caliper" width="440" height="320"
+  style="border:0" loading="lazy"&gt;&lt;/iframe&gt;</code></pre>
+      <p class="embed__note">Append <code>?theme=dark</code> or <code>?theme=light</code> to the URL to pin a theme.</p>
+    </div>
+
     <p class="back"><a href="/console">Open the console</a> to screen a fleet, or read <a href="/about">what this is built on</a>.</p>
   </article>
 </Base>
@@ -119,4 +146,24 @@ const description =
   ol li { color: var(--ink); }
   ol strong { color: var(--ink); }
   .back { margin-top: var(--s-7); padding-top: var(--s-4); border-top: var(--hairline-w) solid var(--hairline); color: var(--ink-muted); }
+
+  .embed { max-width: var(--measure); margin: var(--s-5) 0; }
+  .embed__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); margin: 0 0 var(--s-5); }
+  .embed__btn {
+    display: inline-block; padding: var(--s-2) var(--s-4);
+    background: var(--ink); color: var(--base); border-radius: var(--radius-sm);
+    text-decoration: none; font-weight: 600; font-size: var(--t-0);
+    transition: opacity var(--dur-fast) var(--ease);
+  }
+  .embed__btn:hover { opacity: 0.88; }
+  .embed__link { color: var(--ink-muted); font-size: var(--t--1); }
+  .embed__cap { margin: 0 0 var(--s-2); font-size: var(--t--1); color: var(--ink-muted); }
+  .embed__code {
+    margin: 0 0 var(--s-3); padding: var(--s-4);
+    background: var(--surface-2); border: var(--hairline-w) solid var(--hairline);
+    border-radius: var(--radius-sm); overflow-x: auto;
+  }
+  .embed__code code { font: var(--t--1)/1.5 var(--font-mono); color: var(--ink); }
+  .embed__note { margin: 0; font-size: var(--t-xs); color: var(--ink-muted); }
+  .embed__note code { font-family: var(--font-mono); color: var(--ink); }
 </style>
