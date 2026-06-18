@@ -1,0 +1,122 @@
+---
+import Base from '../layouts/Base.astro';
+import { infoBtn } from '../lib/info';
+
+const title = 'Methodology: how FAIRWAY screens for close approaches';
+const description =
+  'FAIRWAY propagates public orbital data with SGP4 and reports geometric miss distance, time to closest approach, and relative velocity. It does not compute probability of collision, and it says why.';
+---
+
+<Base title={title} description={description} path="/methodology">
+  <article class="doc">
+    <p class="eyebrow">Methodology</p>
+    <h1>How the screening works</h1>
+    <p class="lede">
+      FAIRWAY takes public orbital data, propagates it forward, and finds where any
+      of your objects passes close to something else. It reports the geometry of that
+      pass honestly, and it is explicit about the one thing it cannot tell you.
+    </p>
+
+    <h2>The workflow</h2>
+    <p>
+      You pick a fleet <Fragment set:html={infoBtn('fleet')} />: your own objects, the primaries. FAIRWAY screens
+      that fleet against the full public catalog over a forward window <Fragment set:html={infoBtn('window')} />,
+      ranks every close approach it finds, and shows the result as a triage queue. You
+      open an event to see its geometry and decide whether it is worth acting on. The
+      console is the decision surface; the map is a situational view of the same data.
+    </p>
+
+    <h2>How a close approach is found</h2>
+    <p>
+      Each object's orbit is propagated with SGP4, the standard analytic model, run in
+      a background thread so the interface stays responsive. From the elements FAIRWAY
+      derives every object's perigee and apogee, then runs a three-stage search for
+      each primary:
+    </p>
+    <ol>
+      <li><strong>Shell sieve.</strong> Discard any catalog object whose altitude band cannot overlap the primary's, expanded by the screening distance. This removes the large majority of the catalog cheaply.</li>
+      <li><strong>Coarse sweep.</strong> Step the surviving pairs forward across the window and track each pair's running minimum separation.</li>
+      <li><strong>Fine refine.</strong> Around each candidate minimum, step at a finer interval to pin the true closest approach.</li>
+    </ol>
+    <p>
+      For every approach it keeps, FAIRWAY records the geometric miss distance <Fragment set:html={infoBtn('miss')} />,
+      the time to closest approach <Fragment set:html={infoBtn('tca')} />, the relative velocity at that
+      moment <Fragment set:html={infoBtn('relvel')} />, and the age of each object's elements <Fragment set:html={infoBtn('epochage')} />.
+      Pairs with effectively zero relative velocity (a station and its own docked
+      modules, or formation-flying members) are excluded: they are co-located, not
+      conjunctions.
+    </p>
+
+    <h2>What it computes</h2>
+    <p>
+      Geometric miss distance and time to closest approach over the forward window,
+      relative velocity at closest approach, and how stale each object's orbital data
+      is. Risk state <Fragment set:html={infoBtn('state')} /> is the ratio of miss distance to the threshold you set,
+      shown by colour, icon, label, and sort position together so it never depends on
+      colour alone.
+    </p>
+
+    <h2>What it does not compute, and why</h2>
+    <p>
+      FAIRWAY does not report a probability of collision <Fragment set:html={infoBtn('pc')} />. A rigorous
+      probability needs each object's covariance, the uncertainty volume around its
+      predicted position, and that covariance is not published in the open catalog.
+      Presenting a probability from public elements alone would be false precision, so
+      FAIRWAY refuses to. It frames its output the same way CelesTrak's SOCRATES frames
+      its own: advance notice so a human can plan, not an automated go or no-go.
+    </p>
+
+    <h2>Where the numbers come from</h2>
+    <p>
+      Orbital elements come from CelesTrak's public General Perturbations data, read in
+      the modern OMM (GP) JSON format <Fragment set:html={infoBtn('omm')} /> rather than legacy TLE text. That
+      choice matters: the public catalog runs out of 5-digit object numbers in mid-2026,
+      after which new objects get 6-digit numbers that the fixed-width TLE format cannot
+      hold. Reading OMM keeps FAIRWAY on the right side of that change.
+    </p>
+    <p>
+      The data is cached and screened in your browser rather than re-fetched, both to
+      stay responsive and to respect CelesTrak's published bandwidth limits. The catalog
+      updates only a few times a day, so there is nothing to gain from polling it harder.
+    </p>
+
+    <h2>Validation</h2>
+    <p>
+      The screening is checked against CelesTrak's SOCRATES service, which performs the
+      same kind of catalog-wide screening. Where FAIRWAY's results diverge from SOCRATES,
+      that divergence is surfaced rather than hidden. The aim is an honest screening
+      instrument, not a number that looks more certain than it is.
+    </p>
+
+    <h2>Limits to keep in mind</h2>
+    <p>
+      Public elements carry their own uncertainty, typically on the order of a kilometre
+      and growing with the age of the data, which is why element age sits next to every
+      result. SGP4 positions are in the TEME frame and are treated here as inertial for
+      display; the difference is well under a degree and immaterial for a screening view.
+      FAIRWAY does not model maneuvers, and a screened approach is a geometry to assess,
+      not a prediction that a collision will occur. For an operational decision, an
+      operator pairs this kind of screening with covariance data they hold privately.
+    </p>
+
+    <p class="back"><a href="/console">Open the console</a> to screen a fleet, or read <a href="/about">what this is built on</a>.</p>
+  </article>
+</Base>
+
+<script>
+  import { initInfo } from '../lib/info';
+  initInfo();
+</script>
+
+<style>
+  .doc { max-width: 72ch; margin-inline: auto; padding: var(--s-8) var(--s-5); }
+  .eyebrow { font-size: var(--t-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); margin: 0 0 var(--s-4); }
+  h1 { font-size: var(--t-4); }
+  .lede { font-size: var(--t-1); }
+  h2 { margin-top: var(--s-7); font-size: var(--t-2); }
+  p { color: var(--ink); }
+  ol { margin: 0 0 var(--s-4); padding-left: var(--s-5); display: grid; gap: var(--s-2); max-width: var(--measure); }
+  ol li { color: var(--ink); }
+  ol strong { color: var(--ink); }
+  .back { margin-top: var(--s-7); padding-top: var(--s-4); border-top: var(--hairline-w) solid var(--hairline); color: var(--ink-muted); }
+</style>

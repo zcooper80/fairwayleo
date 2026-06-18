@@ -1,0 +1,50 @@
+---
+// OrbitHealth.astro — the ambient "weather of the commons" indicator (docs/DESIGN.md).
+// Small, calm, always visible. If it ever shows a research-derived cascade figure,
+// it must be labeled a cited research estimate, never an authoritative real-time
+// number (CLAUDE.md section 2). For the shell it renders a neutral DEMO state.
+---
+
+<div class="orbit-health" role="status" aria-label="Orbit health, sample data">
+  <span class="orbit-health__dots" aria-hidden="true">
+    <span class="dot dot--on"></span>
+    <span class="dot dot--on"></span>
+    <span class="dot"></span>
+    <span class="dot"></span>
+  </span>
+  <span class="orbit-health__text">
+    <span class="orbit-health__label">Orbit health</span>
+    <span class="orbit-health__value">sample</span>
+  </span>
+</div>
+
+<style>
+  .orbit-health {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+  }
+  .orbit-health__dots {
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+  }
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    border: 1px solid var(--ink-muted);
+  }
+  .dot--on { background: var(--nominal); border-color: var(--nominal); }
+  .orbit-health__text {
+    display: inline-flex;
+    flex-direction: column;
+    line-height: 1.05;
+    font-size: var(--t-xs);
+  }
+  .orbit-health__label { color: var(--ink-muted); letter-spacing: 0.02em; }
+  .orbit-health__value { color: var(--ink); font-weight: 500; }
+
+  @media (max-width: 860px) {
+    .orbit-health__text { display: none; }
+  }
+</style>

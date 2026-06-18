@@ -1,0 +1,72 @@
+---
+// ThemeToggle.astro — system by default, manual override persisted to localStorage.
+// Honors prefers-color-scheme until the user makes an explicit choice.
+---
+
+<button
+  type="button"
+  class="theme-toggle"
+  id="theme-toggle"
+  aria-pressed="false"
+  title="Switch between light and dark"
+>
+  <span class="theme-toggle__icon" aria-hidden="true"></span>
+  <span class="theme-toggle__label">Theme</span>
+</button>
+
+<style>
+  .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    padding: var(--s-2) var(--s-3);
+    background: var(--surface);
+    color: var(--ink);
+    border: var(--hairline-w) solid var(--hairline);
+    border-radius: var(--radius-sm);
+    font: 500 var(--t-xs) / 1 var(--font-sans);
+    letter-spacing: 0.02em;
+    cursor: pointer;
+  }
+  .theme-toggle:hover { background: var(--surface-2); }
+
+  .theme-toggle__icon {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    /* a half-lit disc: reads as light/dark without relying on color */
+    background: linear-gradient(90deg, var(--ink) 0 50%, transparent 50% 100%);
+    border: 1.5px solid var(--ink);
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    var btn = document.getElementById('theme-toggle');
+    if (!btn) return;
+    var root = document.documentElement;
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+
+    function current() {
+      var attr = root.getAttribute('data-theme');
+      if (attr === 'light' || attr === 'dark') return attr;
+      return mq.matches ? 'dark' : 'light';
+    }
+    function sync() {
+      var c = current();
+      btn.setAttribute('aria-pressed', c === 'dark' ? 'true' : 'false');
+      var label = btn.querySelector('.theme-toggle__label');
+      if (label) label.textContent = c === 'dark' ? 'Dark' : 'Light';
+    }
+    btn.addEventListener('click', function () {
+      var next = current() === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('fairway-theme', next); } catch (e) {}
+      sync();
+    });
+    // if the user has not chosen, follow the system as it changes
+    mq.addEventListener('change', function () {
+      if (!root.getAttribute('data-theme')) sync();
+    });
+    sync();
+  })();
+</script>

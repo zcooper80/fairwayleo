@@ -1,0 +1,359 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/detail.css';
+import { FLEET_GROUPS } from '../lib/catalog';
+import { infoBtn } from '../lib/info';
+
+const title = 'Conjunction console — FAIRWAY';
+const description =
+  'Screen a fleet of satellites against the public catalog and triage the close approaches: miss distance, time to closest approach, relative velocity, and data age.';
+---
+
+<Base title={title} description={description} path="/console">
+  <section class="con">
+    <!-- control bar -->
+    <form class="bar" id="controls" aria-label="Screening controls">
+      <label class="field">
+        <span>Fleet <Fragment set:html={infoBtn('fleet')} /></span>
+        <select id="fleet" name="fleet">
+          {FLEET_GROUPS.map((g) => <option value={g.id}>{g.label}</option>)}
+        </select>
+      </label>
+      <label class="field">
+        <span>Threshold km <Fragment set:html={infoBtn('threshold')} /></span>
+        <input id="threshold" name="threshold" type="number" min="1" max="50" step="1" value="5" inputmode="numeric" />
+      </label>
+      <label class="field">
+        <span>Screen km <Fragment set:html={infoBtn('screen')} /></span>
+        <input id="screen" name="screen" type="number" min="5" max="100" step="1" value="25" inputmode="numeric" />
+      </label>
+      <label class="field">
+        <span>Window h <Fragment set:html={infoBtn('window')} /></span>
+        <input id="window" name="window" type="number" min="1" max="72" step="1" value="24" inputmode="numeric" />
+      </label>
+      <button class="run" id="run" type="submit">Screen</button>
+      <p class="bar__status" id="bar-status" role="status" aria-live="polite">Loading catalog…</p>
+      <span id="src-badge" class="badge" hidden>DEMO DATA</span>
+    </form>
+
+    <div class="grid">
+      <!-- triage queue -->
+      <div class="queue" aria-label="Conjunction queue">
+        <table class="qtable">
+          <thead>
+            <tr>
+              <th><button type="button" data-sort="state">State</button></th>
+              <th>Primary</th>
+              <th>Secondary</th>
+              <th class="num"><button type="button" data-sort="missKm">Miss km</button></th>
+              <th class="num"><button type="button" data-sort="tcaSeconds">TCA</button></th>
+              <th class="num"><button type="button" data-sort="relVelKmS">Rel km/s</button></th>
+            </tr>
+          </thead>
+          <tbody id="rows">
+            <tr class="empty"><td colspan="6">Set a fleet and threshold, then Screen.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- decision detail -->
+      <aside class="detail" id="detail" aria-label="Event detail" aria-live="polite">
+        <div class="detail__empty" id="detail-empty">
+          <p class="muted">Select an event from the queue to see its geometry and decide.</p>
+          <p class="scope">Screening only. Geometric miss distance and time to closest approach, not probability of collision.</p>
+        </div>
+        <div class="detail__body" id="detail-body" hidden></div>
+      </aside>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { loadCatalog, loadFleet } from '../lib/catalog';
+  import { fmtKm, fmtTca, STATE_LABEL } from '../lib/format';
+  import { caliperSvg } from '../lib/caliper';
+  import { approachChart } from '../lib/chart';
+  import { infoBtn, initInfo } from '../lib/info';
+  import type { OmmRecord, ConjunctionEvent, ApproachDetail, RiskState } from '../lib/types';
+
+  initInfo();
+  const $ = (id: string) => document.getElementById(id)!;
+  let records: OmmRecord[] = [];
+  let fleet: number[] = [];
+  let events: ConjunctionEvent[] = [];
+  let selected = -1;
+  let sortKey: keyof ConjunctionEvent = 'missKm';
+  let sortDir = 1;
+  const decisions = new Map<string, 'ack' | 'flag'>();
+  const key = (e: ConjunctionEvent) => `${e.primaryNorad}_${e.secondaryNorad}`;
+  const tcaCells: { el: HTMLElement; iso: string }[] = [];
+
+  const worker = new Worker(new URL('../workers/propagator.ts', import.meta.url), { type: 'module' });
+
+  worker.onmessage = (e: MessageEvent) => {
+    const m = e.data;
+    if (m.type === 'ready') {
+      $('bar-status').textContent = `${m.count} objects ready${m.bad ? `, ${m.bad} unparseable` : ''}. ${fleet.length} in fleet.`;
+    } else if (m.type === 'progress') {
+      $('bar-status').textContent = `Screening… ${m.pct}%`;
+    } else if (m.type === 'events') {
+      events = m.events as ConjunctionEvent[];
+      const crit = events.filter((x) => x.state === 'critical').length;
+      $('bar-status').textContent = `${events.length} event(s) under screening across ${fleet.length} primaries (${m.screenedPairs} pairs checked)${crit ? `, ${crit} critical` : ''}.`;
+      sortEvents();
+      renderRows();
+      if (events.length) selectRow(0);
+      else { selected = -1; showEmptyDetail(); }
+    } else if (m.type === 'detail') {
+      renderDetail(m.detail as ApproachDetail);
+    }
+  };
+
+  function sortEvents() {
+    const order: RiskState[] = ['critical', 'warning', 'advisory', 'nominal'];
+    events.sort((a, b) => {
+      let av: number, bv: number;
+      if (sortKey === 'state') { av = order.indexOf(a.state); bv = order.indexOf(b.state); }
+      else { av = a[sortKey] as number; bv = b[sortKey] as number; }
+      return (av - bv) * sortDir;
+    });
+  }
+
+  function renderRows() {
+    const tbody = $('rows');
+    tcaCells.length = 0;
+    if (!events.length) {
+      tbody.replaceChildren(Object.assign(document.createElement('tr'), { className: 'empty', innerHTML: '<td colspan="6">No close approaches under the screening distance.</td>' }));
+      return;
+    }
+    tbody.replaceChildren(...events.map((ev, i) => {
+      const tr = document.createElement('tr');
+      tr.className = `row is-${ev.state}`;
+      tr.tabIndex = 0;
+      tr.setAttribute('role', 'button');
+      tr.setAttribute('aria-label', `${STATE_LABEL[ev.state]}. ${ev.primaryName} versus ${ev.secondaryName}. Miss ${fmtKm(ev.missKm)} kilometres.`);
+      const dec = decisions.get(key(ev));
+      tr.innerHTML = `
+        <td class="st"><span class="dot dot--${ev.state}"></span>${STATE_LABEL[ev.state]}${dec ? `<span class="tag tag--${dec}">${dec === 'ack' ? 'ack' : 'flagged'}</span>` : ''}</td>
+        <td>${ev.primaryName}<span class="sub mono">${ev.primaryNorad}</span></td>
+        <td>${ev.secondaryName}<span class="sub mono">${ev.secondaryNorad}</span></td>
+        <td class="num mono">${fmtKm(ev.missKm)}</td>
+        <td class="num mono tca">${fmtTca(secsTo(ev.tcaISO))}</td>
+        <td class="num mono">${isFinite(ev.relVelKmS) ? ev.relVelKmS.toFixed(2) : '--'}</td>`;
+      tr.addEventListener('click', () => selectRow(i));
+      tr.addEventListener('keydown', (k) => {
+        if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); selectRow(i); }
+        else if (k.key === 'ArrowDown') { k.preventDefault(); (tbody.children[i + 1] as HTMLElement)?.focus(); }
+        else if (k.key === 'ArrowUp') { k.preventDefault(); (tbody.children[i - 1] as HTMLElement)?.focus(); }
+      });
+      const tcaCell = tr.querySelector('.tca') as HTMLElement;
+      tcaCells.push({ el: tcaCell, iso: ev.tcaISO });
+      if (i === selected) tr.classList.add('is-selected');
+      return tr;
+    }));
+  }
+
+  function secsTo(iso: string): number { return (new Date(iso).getTime() - Date.now()) / 1000; }
+
+  function selectRow(i: number) {
+    selected = i;
+    [...$('rows').children].forEach((r, k) => r.classList.toggle('is-selected', k === i));
+    const ev = events[i];
+    if (!ev) return;
+    const w = +(($('window') as HTMLInputElement).value) || 24;
+    worker.postMessage({ type: 'detail', a: ev.primaryIndex, b: ev.secondaryIndex, windowH: w, tcaSeconds: ev.tcaSeconds });
+  }
+
+  function showEmptyDetail() {
+    $('detail-empty').removeAttribute('hidden');
+    $('detail-body').setAttribute('hidden', '');
+  }
+
+  function renderDetail(d: ApproachDetail) {
+    const ev = events[selected];
+    if (!ev) return;
+    const thr = +(($('threshold') as HTMLInputElement).value) || 5;
+    $('detail-empty').setAttribute('hidden', '');
+    const body = $('detail-body');
+    body.removeAttribute('hidden');
+    const dec = decisions.get(key(ev));
+    body.className = `detail__body is-${ev.state}`;
+    body.innerHTML = `
+      <header class="dh">
+        <p class="dh__state"><span class="dot dot--${ev.state}"></span>${STATE_LABEL[ev.state]}</p>
+        <h2>${ev.primaryName} <span class="sub mono">${ev.primaryNorad}</span></h2>
+        <p class="vs">vs ${ev.secondaryName} <span class="sub mono">${ev.secondaryNorad}</span></p>
+      </header>
+
+      <figure class="cal">${caliperSvg(d.missKm, thr)}<figcaption>Clearance against the ${fmtKm(thr)} km threshold. ${infoBtn('caliper')}</figcaption></figure>
+
+      <dl class="figs">
+        <div><dt>Miss distance ${infoBtn('miss')}</dt><dd class="mono big">${fmtKm(d.missKm)} km</dd></div>
+        <div><dt>Time to closest approach ${infoBtn('tca')}</dt><dd class="mono big" data-tca="${d.tcaISO}">${fmtTca(secsTo(d.tcaISO))}</dd></div>
+        <div><dt>Closest approach (UTC)</dt><dd class="mono">${new Date(d.tcaISO).toISOString().replace('T', ' ').slice(0, 19)}</dd></div>
+        <div><dt>Relative velocity ${infoBtn('relvel')}</dt><dd class="mono">${isFinite(d.relVelKmS) ? d.relVelKmS.toFixed(2) + ' km/s' : '--'}</dd></div>
+        <div><dt>Primary element age ${infoBtn('epochage')}</dt><dd class="mono ${ev.primaryEpochAgeDays > 7 ? 'stale' : ''}">${ev.primaryEpochAgeDays.toFixed(1)} d</dd></div>
+        <div><dt>Secondary element age</dt><dd class="mono ${ev.secondaryEpochAgeDays > 7 ? 'stale' : ''}">${ev.secondaryEpochAgeDays.toFixed(1)} d</dd></div>
+      </dl>
+
+      <figure class="chart">${approachChart(d, thr)}<figcaption>Separation over the window. The trough is closest approach.</figcaption></figure>
+
+      <div class="actions">
+        <button type="button" id="ack" class="${dec === 'ack' ? 'on' : ''}">Acknowledge</button>
+        <button type="button" id="flag" class="${dec === 'flag' ? 'on' : ''}">Flag for maneuver review</button>
+      </div>
+      <p class="scope">Planning aids only. FAIRWAY screens public elements; it takes no automated action and does not compute probability of collision ${infoBtn('pc')}. Element age above shows how stale the data is.</p>
+    `;
+    body.querySelector('#ack')!.addEventListener('click', () => toggleDecision('ack'));
+    body.querySelector('#flag')!.addEventListener('click', () => toggleDecision('flag'));
+  }
+
+  function toggleDecision(kind: 'ack' | 'flag') {
+    const ev = events[selected];
+    if (!ev) return;
+    const k = key(ev);
+    if (decisions.get(k) === kind) decisions.delete(k); else decisions.set(k, kind);
+    renderRows();
+    worker.postMessage({ type: 'detail', a: ev.primaryIndex, b: ev.secondaryIndex, windowH: +(($('window') as HTMLInputElement).value) || 24, tcaSeconds: ev.tcaSeconds });
+  }
+
+  // header sort
+  document.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.sort as keyof ConjunctionEvent;
+      if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = 1; }
+      const selKey = events[selected] ? key(events[selected]) : null;
+      sortEvents();
+      selected = selKey ? events.findIndex((e) => key(e) === selKey) : -1;
+      renderRows();
+    });
+  });
+
+  // live TCA tick
+  setInterval(() => {
+    tcaCells.forEach((c) => { c.el.textContent = fmtTca(secsTo(c.iso)); });
+    const dtca = $('detail-body').querySelector('[data-tca]') as HTMLElement | null;
+    if (dtca) dtca.textContent = fmtTca(secsTo(dtca.dataset.tca!));
+  }, 1000);
+
+  // run a screen
+  $('controls').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!records.length) return;
+    const thr = +(($('threshold') as HTMLInputElement).value) || 5;
+    const scr = +(($('screen') as HTMLInputElement).value) || 25;
+    const win = +(($('window') as HTMLInputElement).value) || 24;
+    if (!fleet.length) { $('bar-status').textContent = 'Fleet is empty for this group. Try another fleet or check your connection.'; return; }
+    $('bar-status').textContent = 'Screening… 0%';
+    worker.postMessage({ type: 'screen', primaries: fleet, thresholdKm: thr, screenKm: scr, windowH: win });
+  });
+
+  async function resolveFleet() {
+    const cat = await loadCatalog();
+    fleet = await loadFleet(cat, ($('fleet') as HTMLSelectElement).value);
+    $('bar-status').textContent = `${records.length} objects ready. ${fleet.length} in fleet.`;
+  }
+  $('fleet').addEventListener('change', resolveFleet);
+
+  (async () => {
+    const cat = await loadCatalog();
+    records = cat.records;
+    $('src-badge').toggleAttribute('hidden', !cat.provenance.synthetic);
+    worker.postMessage({ type: 'init', records });
+    fleet = await loadFleet(cat, ($('fleet') as HTMLSelectElement).value);
+    $('bar-status').textContent = `${records.length} objects from ${cat.provenance.source}. ${fleet.length} in fleet. Set parameters and Screen.`;
+  })();
+</script>
+
+<style>
+  .con { display: flex; flex-direction: column; height: calc(100dvh - 64px); min-height: 560px; }
+
+  .bar {
+    display: flex; align-items: flex-end; gap: var(--s-4); flex-wrap: wrap;
+    padding: var(--s-3) var(--s-5); border-bottom: var(--hairline-w) solid var(--hairline); background: var(--surface);
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-xs); color: var(--ink-muted); }
+  .field select, .field input {
+    font: 500 var(--t--1)/1 var(--font-sans); color: var(--ink); background: var(--base);
+    border: var(--hairline-w) solid var(--hairline); border-radius: var(--radius-sm); padding: 7px 9px;
+  }
+  .field input { width: 5.5rem; font-family: var(--font-mono); }
+  .run {
+    font: 600 var(--t--1)/1 var(--font-sans); color: var(--surface); background: var(--ink);
+    border: none; border-radius: var(--radius-sm); padding: 9px 18px; cursor: pointer;
+  }
+  .run:hover { opacity: 0.92; }
+  .bar__status { margin: 0 0 2px auto; font-size: var(--t-xs); color: var(--ink-muted); }
+  .badge { font: 500 var(--t-xs)/1 var(--font-mono); letter-spacing: 0.08em; padding: 2px 6px; color: var(--advisory); border: var(--hairline-w) solid var(--advisory); border-radius: var(--radius-sm); margin-bottom: 2px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 380px; flex: 1; min-height: 0; }
+  .queue { overflow: auto; border-right: var(--hairline-w) solid var(--hairline); }
+
+  .qtable { width: 100%; border-collapse: collapse; font-size: var(--t--1); }
+  .qtable thead th { position: sticky; top: 0; background: var(--surface); border-bottom: var(--hairline-w) solid var(--hairline); text-align: left; padding: var(--s-2) var(--s-3); font-size: var(--t-xs); color: var(--ink-muted); font-weight: 500; }
+  .qtable th.num { text-align: right; }
+  .qtable thead button { background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+  .qtable thead button:hover { color: var(--ink); }
+  .qtable td { padding: var(--s-2) var(--s-3); border-bottom: var(--hairline-w) solid var(--hairline); vertical-align: top; }
+  .qtable td.num { text-align: right; }
+  .qtable .empty td { color: var(--ink-muted); padding: var(--s-5); text-align: center; }
+  .sub { display: block; font-size: var(--t-xs); color: var(--ink-muted); }
+  .row { cursor: pointer; --state: var(--nominal); border-left: 3px solid transparent; }
+  .row.is-nominal { --state: var(--nominal); } .row.is-advisory { --state: var(--advisory); }
+  .row.is-warning { --state: var(--warning); } .row.is-critical { --state: var(--critical); }
+  .row:hover { background: var(--surface-2); }
+  .row.is-selected { background: var(--surface-2); border-left-color: var(--state); }
+  .row:focus-visible { outline: 2px solid var(--state); outline-offset: -2px; }
+  .st { white-space: nowrap; color: var(--state); font-weight: 500; }
+  .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 2px solid var(--state); vertical-align: -1px; }
+  .dot--advisory { background: linear-gradient(90deg, var(--state) 0 50%, transparent 50%); }
+  .dot--warning { border-radius: 2px; transform: rotate(45deg); }
+  .dot--critical { background: var(--state); }
+  .tag { margin-left: 6px; font: 500 10px/1 var(--font-mono); letter-spacing: 0.06em; padding: 2px 5px; border-radius: 4px; border: 1px solid var(--hairline); color: var(--ink-muted); }
+  .tag--flag { color: var(--warning); border-color: var(--warning); }
+
+  .detail { overflow: auto; padding: var(--s-5); --state: var(--nominal); }
+  .detail__empty { display: flex; flex-direction: column; gap: var(--s-4); }
+  .muted { color: var(--ink-muted); }
+  .scope { font-size: var(--t-xs); color: var(--ink-muted); border-left: 3px solid var(--nominal); padding-left: var(--s-3); }
+
+  .detail__body.is-nominal { --state: var(--nominal); } .detail__body.is-advisory { --state: var(--advisory); }
+  .detail__body.is-warning { --state: var(--warning); } .detail__body.is-critical { --state: var(--critical); }
+  .dh { margin-bottom: var(--s-4); }
+  .dh__state { display: flex; align-items: center; gap: 6px; color: var(--state); font-weight: 600; margin: 0 0 var(--s-2); }
+  .dh h2 { font-size: var(--t-1); margin: 0; }
+  .vs { margin: 2px 0 0; color: var(--ink-muted); }
+  .sub.mono { display: inline; margin-left: 6px; }
+
+  .cal { margin: 0 0 var(--s-4); --state: inherit; }
+  .cal figcaption, .chart figcaption { font-size: var(--t-xs); color: var(--ink-muted); margin-top: 4px; }
+  .caliper-svg, .chart-svg { width: 100%; height: auto; display: block; }
+  .cal-threshold line { stroke: var(--ink-muted); stroke-width: 1.5; stroke-dasharray: 3 4; }
+  .cal-gap { stroke: var(--state); stroke-width: 2; stroke-dasharray: 2 3; opacity: 0.7; }
+  .cal-jaw { fill: none; stroke: var(--state); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+  .chart .curve { fill: none; stroke: var(--state); stroke-width: 2; }
+  .chart .threshold { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 4 4; }
+  .chart .grid { stroke: var(--hairline); stroke-width: 1; }
+  .chart .tca { stroke: var(--state); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.7; }
+  .chart .tca-dot { fill: var(--state); }
+  .chart .ax { fill: var(--ink-muted); font: 9px var(--font-mono); }
+
+  .figs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3) var(--s-4); margin: 0 0 var(--s-4); }
+  .figs dt { font-size: var(--t-xs); color: var(--ink-muted); }
+  .figs dd { margin: 2px 0 0; color: var(--ink); }
+  .figs .big { font-size: var(--t-1); }
+  .figs .stale { color: var(--warning); }
+
+  .actions { display: flex; gap: var(--s-3); margin-bottom: var(--s-4); flex-wrap: wrap; }
+  .actions button { font: 500 var(--t--1)/1 var(--font-sans); color: var(--ink); background: var(--surface); border: var(--hairline-w) solid var(--hairline); border-radius: var(--radius-sm); padding: 9px 14px; cursor: pointer; }
+  .actions button:hover { background: var(--surface-2); }
+  .actions button.on { border-color: var(--state); color: var(--state); }
+
+  @media (max-width: 920px) {
+    .con { height: auto; }
+    .grid { grid-template-columns: 1fr; }
+    .queue { border-right: none; border-bottom: var(--hairline-w) solid var(--hairline); max-height: 50dvh; }
+  }
+</style>
+

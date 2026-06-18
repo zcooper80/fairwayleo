@@ -1,0 +1,102 @@
+/*
+  tokens.css — the single source of color, type, and spacing.
+  Values come straight from docs/DESIGN.md. Do not hardcode a color in a
+  component; reach for a token here. Risk hues are reserved for data.
+
+  Theme model: prefers-color-scheme sets the default; an explicit
+  data-theme on <html> overrides it (manual toggle). Both are honored.
+*/
+
+:root {
+  /* ----- light theme (default) ----- */
+  --base:       #EEF1F4;  /* cool clean-room paper, not warm cream */
+  --surface:    #FFFFFF;
+  --surface-2:  #E4E9EE;
+  --ink:        #141A22;  /* near-black slate, primary text */
+  --ink-muted:  #515D6B;  /* secondary text */
+  --hairline:   #CBD3DB;
+
+  /* ----- risk ramp (shared across themes; pair with icon + label + position, never hue alone) ----- */
+  --nominal:    #3E7CB1;  /* calm steel blue, room to spare */
+  --advisory:   #C9962B;  /* ochre, watch */
+  --warning:    #DD6B2C;  /* burnt orange, decision window */
+  --critical:   #C4365C;  /* deep magenta-red, act now (not pure red) */
+  --nominal-ink:  #FFFFFF;
+  --advisory-ink: #1A1206;
+  --warning-ink:  #1A0E04;
+  --critical-ink: #FFFFFF;
+
+  /* ----- type ----- */
+  --font-sans: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+
+  /* type scale, rem, 1.25 ratio (docs/DESIGN.md) */
+  --t--1: 0.8rem;     /* 12.8 */
+  --t-0:  1rem;       /* 16   */
+  --t-1:  1.25rem;    /* 20   */
+  --t-2:  1.5625rem;  /* 25   */
+  --t-3:  1.953rem;   /* 31.25*/
+  --t-4:  2.441rem;   /* 39   */
+  --t-5:  3.05rem;    /* 48.8 */
+  --t-xs: 0.75rem;    /* 12, captions / mono labels */
+
+  --leading-tight: 1.12;
+  --leading-body:  1.55;
+  --tracking-display: -0.02em;
+
+  /* ----- space (8px base) ----- */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+
+  /* ----- shape ----- */
+  --radius:    10px;
+  --radius-sm: 6px;
+  --hairline-w: 1px;
+  --measure: 64ch;
+
+  /* ----- motion (one orchestrated moment; everything else restrained) ----- */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur-cal: 520ms;  /* the caliper close */
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --base:      #0E1218;  /* deep slate twilight, NOT pure black */
+    --surface:   #161C25;
+    --surface-2: #1F2733;
+    --ink:       #E8ECF1;
+    --ink-muted: #9AA7B5;
+    --hairline:  #2A333F;
+    color-scheme: dark;
+  }
+}
+
+/* explicit overrides win over system */
+:root[data-theme='light'] {
+  --base:      #EEF1F4;
+  --surface:   #FFFFFF;
+  --surface-2: #E4E9EE;
+  --ink:       #141A22;
+  --ink-muted: #515D6B;
+  --hairline:  #CBD3DB;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --base:      #0E1218;
+  --surface:   #161C25;
+  --surface-2: #1F2733;
+  --ink:       #E8ECF1;
+  --ink-muted: #9AA7B5;
+  --hairline:  #2A333F;
+  color-scheme: dark;
+}

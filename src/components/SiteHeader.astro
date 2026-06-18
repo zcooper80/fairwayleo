@@ -1,0 +1,105 @@
+---
+// SiteHeader.astro — the persistent calm header (docs/DESIGN.md, Layout).
+// Wordmark, primary nav, and the theme toggle. Live data provenance lives in
+// each page's own panel, so the header asserts nothing about the data.
+import ThemeToggle from './ThemeToggle.astro';
+---
+
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="/">
+      <span class="brand__mark" aria-hidden="true"></span>
+      <span class="brand__word">FAIRWAY</span>
+      <span class="brand__tag">orbital clearance, in public</span>
+    </a>
+
+    <nav class="site-nav" aria-label="Primary">
+      <a href="/console">Console</a>
+      <a href="/map">Map</a>
+      <a href="/methodology">Methodology</a>
+      <a href="/about">About</a>
+    </nav>
+
+    <div class="site-header__meta">
+      <ThemeToggle />
+    </div>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    border-bottom: var(--hairline-w) solid var(--hairline);
+    background: color-mix(in srgb, var(--base) 88%, transparent);
+    backdrop-filter: saturate(1.1) blur(6px);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .site-header__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-5);
+    padding-block: var(--s-3);
+  }
+  .brand {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--s-3);
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .brand__mark {
+    align-self: center;
+    width: 16px; height: 16px;
+    border: 2px solid var(--nominal);
+    /* two facing brackets: the caliper, in miniature */
+    border-left-width: 4px;
+    border-right-width: 4px;
+    border-top: none; border-bottom: none;
+    border-radius: 2px;
+  }
+  .brand__word { font-weight: 600; letter-spacing: 0.06em; font-size: var(--t-1); }
+  .brand__tag { color: var(--ink-muted); font-size: var(--t-xs); }
+
+  .site-nav {
+    display: flex;
+    gap: var(--s-5);
+    margin-left: auto;
+    margin-right: var(--s-6);
+    font-size: var(--t--1);
+  }
+  .site-nav a { text-decoration: none; color: var(--ink-muted); }
+  .site-nav a:hover { color: var(--ink); }
+
+  .site-header__meta {
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+  }
+  .provenance {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    font-size: var(--t-xs);
+    color: var(--ink-muted);
+  }
+  .provenance__label { letter-spacing: 0.02em; }
+  .provenance__value { color: var(--ink); }
+
+  .tag-demo {
+    font: 500 var(--t-xs) / 1 var(--font-mono);
+    letter-spacing: 0.08em;
+    padding: 2px 6px;
+    border: var(--hairline-w) solid var(--advisory);
+    color: var(--advisory);
+    border-radius: var(--radius-sm);
+  }
+
+  @media (max-width: 720px) {
+    .brand__tag { display: none; }
+    .provenance { display: none; }
+    .site-nav { gap: var(--s-3); margin-right: var(--s-3); }
+  }
+</style>

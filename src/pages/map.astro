@@ -1,0 +1,263 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/detail.css';
+
+const title = 'Situational map — FAIRWAY';
+const description =
+  'A 3D situational view of objects in orbit over Earth, propagated from public data, with close approaches flagged by risk.';
+---
+
+<Base title={title} description={description} path="/map">
+  <section class="console">
+    <div class="console__stage">
+      <canvas
+        id="globe"
+        class="console__canvas"
+        role="img"
+        aria-label="3D globe of objects in orbit over Earth, propagated from public catalog data, with close approaches flagged by colour. The console holds the full conjunction queue."
+      ></canvas>
+      <div class="console__hint" id="hint">Drag to rotate. Scroll to zoom. Click an object to mark it.</div>
+      <div class="console__status" id="status" role="status">Loading catalog…</div>
+      <div class="legend" aria-hidden="true">
+        <span><i class="d pay"></i>Payload</span>
+        <span><i class="d deb"></i>Debris</span>
+        <span><i class="d rb"></i>Rocket body</span>
+        <span class="sep"></span>
+        <span><i class="d adv"></i>Advisory</span>
+        <span><i class="d warn"></i>Warning</span>
+        <span><i class="d crit"></i>Critical</span>
+      </div>
+    </div>
+
+    <aside class="panel" aria-label="Situational map">
+      <header class="panel__head">
+        <h1>Situational map</h1>
+        <p class="panel__scope">A situational view. The full conjunction queue and decision detail are in the <a href="/console">console</a>.</p>
+      </header>
+
+      <section class="panel__block">
+        <h2>Source</h2>
+        <dl class="kv">
+          <div><dt>Catalog</dt><dd id="src-name" class="mono">—</dd></div>
+          <div><dt>Objects</dt><dd id="src-count" class="mono">—</dd></div>
+          <div><dt>Retrieved</dt><dd id="src-time" class="mono">—</dd></div>
+        </dl>
+        <p class="badge-row"><span id="src-badge" class="badge" hidden>DEMO DATA</span></p>
+      </section>
+
+      <section class="panel__block" aria-live="polite">
+        <h2>Close approaches</h2>
+        <p class="muted" id="conf-status">Screening crewed + stations against the catalog…</p>
+        <dl class="kv" id="conf-figs" hidden>
+          <div><dt>Flagged</dt><dd id="conf-count" class="mono">—</dd></div>
+          <div><dt>Critical</dt><dd id="conf-crit" class="mono">—</dd></div>
+        </dl>
+        <p class="muted small">Stations fleet, 24 h window, 25 km screen. Tune and triage in the console.</p>
+      </section>
+
+      <section class="panel__block" id="cdetail-wrap" hidden aria-live="polite">
+        <h2>Selected conflict</h2>
+        <div class="detail__body" id="cdetail"></div>
+      </section>
+
+      <section class="panel__block">
+        <h2>Marked <span id="track-count" class="count">0</span></h2>
+        <p class="muted" id="track-empty">Click a flagged (coloured) object for its conflict detail, or any object to mark it.</p>
+        <ul class="tracked" id="tracked-list"></ul>
+      </section>
+    </aside>
+  </section>
+</Base>
+
+<script>
+  import { loadCatalog, loadFleet } from '../lib/catalog';
+  import { OrbitGlobe } from '../lib/globe';
+  import { fmtKm, fmtTca, STATE_LABEL } from '../lib/format';
+  import { caliperSvg } from '../lib/caliper';
+  import { approachChart } from '../lib/chart';
+  import { infoBtn, initInfo } from '../lib/info';
+  import { feature } from 'topojson-client';
+  import landTopo from 'world-atlas/land-110m.json';
+  import type { OmmRecord, ConjunctionEvent, ApproachDetail, RiskState } from '../lib/types';
+
+  initInfo();
+  const $ = (id: string) => document.getElementById(id)!;
+  const canvas = $('globe') as HTMLCanvasElement;
+  let records: OmmRecord[] = [];
+  let events: ConjunctionEvent[] = [];
+  let selectedEvent: ConjunctionEvent | null = null;
+  const marked: number[] = [];
+  const rank: Record<RiskState, number> = { nominal: 0, advisory: 1, warning: 2, critical: 3 };
+
+  const globe = new OrbitGlobe(canvas, {
+    onPick: (index) => {
+      if (index == null) return;
+      // clicking a flagged object opens its conflict detail; anything else is a mark
+      const evs = events.filter((e) => e.primaryIndex === index || e.secondaryIndex === index);
+      if (evs.length) {
+        evs.sort((a, b) => rank[b.state] - rank[a.state] || a.missKm - b.missKm);
+        selectConflict(evs[0]);
+        return;
+      }
+      const at = marked.indexOf(index);
+      if (at >= 0) marked.splice(at, 1); else marked.push(index);
+      globe.setTracked(marked);
+      posWorker.postMessage({ type: 'track', indices: marked });
+      renderMarked();
+    },
+  });
+
+  // continents for geographic reference (filled land + coastline)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const land = feature(landTopo as any, (landTopo as any).objects.land) as any;
+  globe.addLand(land);
+
+  function selectConflict(ev: ConjunctionEvent) {
+    selectedEvent = ev;
+    globe.setTracked([ev.primaryIndex, ev.secondaryIndex]);
+    const wrap = $('cdetail-wrap'); wrap.removeAttribute('hidden');
+    const body = $('cdetail');
+    body.className = `detail__body is-${ev.state}`;
+    body.innerHTML = `
+      <header class="dh">
+        <p class="dh__state"><span class="dot dot--${ev.state}"></span>${STATE_LABEL[ev.state]}</p>
+        <h2>${ev.primaryName} <span class="sub mono">${ev.primaryNorad}</span></h2>
+        <p class="vs">vs ${ev.secondaryName} <span class="sub mono">${ev.secondaryNorad}</span></p>
+      </header>
+      <figure class="cal">${caliperSvg(ev.missKm, 5)}<figcaption>Clearance against the 5 km threshold. ${infoBtn('caliper')}</figcaption></figure>
+      <dl class="figs">
+        <div><dt>Miss distance ${infoBtn('miss')}</dt><dd class="mono big">${fmtKm(ev.missKm)} km</dd></div>
+        <div><dt>Time to closest approach ${infoBtn('tca')}</dt><dd class="mono big" data-tca="${ev.tcaISO}">${fmtTca((new Date(ev.tcaISO).getTime() - Date.now()) / 1000)}</dd></div>
+        <div><dt>Closest approach (UTC)</dt><dd class="mono">${new Date(ev.tcaISO).toISOString().replace('T', ' ').slice(0, 19)}</dd></div>
+        <div><dt>Relative velocity ${infoBtn('relvel')}</dt><dd class="mono">${isFinite(ev.relVelKmS) ? ev.relVelKmS.toFixed(2) + ' km/s' : '--'}</dd></div>
+        <div><dt>Primary element age ${infoBtn('epochage')}</dt><dd class="mono ${ev.primaryEpochAgeDays > 7 ? 'stale' : ''}">${ev.primaryEpochAgeDays.toFixed(1)} d</dd></div>
+        <div><dt>Secondary element age</dt><dd class="mono ${ev.secondaryEpochAgeDays > 7 ? 'stale' : ''}">${ev.secondaryEpochAgeDays.toFixed(1)} d</dd></div>
+      </dl>
+      <figure class="chart" id="cdetail-chart"></figure>
+      <p class="scope">Screening only. Geometric miss distance and time to closest approach, not probability of collision ${infoBtn('pc')}. Open the <a href="/console">console</a> to triage the full queue.</p>
+    `;
+    screenWorker.postMessage({ type: 'detail', a: ev.primaryIndex, b: ev.secondaryIndex, windowH: 24, tcaSeconds: ev.tcaSeconds });
+  }
+
+  const posWorker = new Worker(new URL('../workers/positions.ts', import.meta.url), { type: 'module' });
+  posWorker.onmessage = (e: MessageEvent) => {
+    const m = e.data;
+    if (m.type === 'ready') { $('status').setAttribute('hidden', ''); $('hint').classList.add('is-faded'); }
+    else if (m.type === 'positions') globe.updatePositions(new Float32Array(m.buffer), m.gmst);
+  };
+
+  const screenWorker = new Worker(new URL('../workers/propagator.ts', import.meta.url), { type: 'module' });
+  screenWorker.onmessage = (e: MessageEvent) => {
+    const m = e.data;
+    if (m.type === 'progress') $('conf-status').textContent = `Screening… ${m.pct}%`;
+    else if (m.type === 'events') {
+      events = m.events as ConjunctionEvent[];
+      globe.setApproaches(events);
+      const crit = events.filter((x) => x.state === 'critical').length;
+      $('conf-status').setAttribute('hidden', '');
+      $('conf-figs').removeAttribute('hidden');
+      $('conf-count').textContent = String(events.length);
+      $('conf-crit').textContent = String(crit);
+    } else if (m.type === 'detail') {
+      const d = m.detail as ApproachDetail;
+      if (!selectedEvent || d.primaryIndex !== selectedEvent.primaryIndex || d.secondaryIndex !== selectedEvent.secondaryIndex) return;
+      const chart = document.getElementById('cdetail-chart');
+      if (chart) chart.innerHTML = approachChart(d, 5) + '<figcaption>Separation over 24 h. The trough is closest approach.</figcaption>';
+    }
+  };
+
+  // live TCA countdown in the selected-conflict panel
+  setInterval(() => {
+    const dtca = document.querySelector('#cdetail [data-tca]') as HTMLElement | null;
+    if (dtca && dtca.dataset.tca) dtca.textContent = fmtTca((new Date(dtca.dataset.tca).getTime() - Date.now()) / 1000);
+  }, 1000);
+
+  function renderMarked() {
+    $('track-count').textContent = String(marked.length);
+    $('track-empty').toggleAttribute('hidden', marked.length > 0);
+    $('tracked-list').replaceChildren(...marked.map((i) => {
+      const li = document.createElement('li');
+      const name = document.createElement('span'); name.textContent = records[i]?.OBJECT_NAME ?? `#${i}`;
+      const id = document.createElement('span'); id.className = 'mono muted'; id.textContent = String(records[i]?.NORAD_CAT_ID ?? '');
+      li.append(name, id);
+      return li;
+    }));
+  }
+
+  (async () => {
+    const cat = await loadCatalog();
+    records = cat.records;
+    $('src-name').textContent = cat.provenance.source;
+    $('src-count').textContent = String(cat.provenance.count);
+    $('src-time').textContent = new Date(cat.provenance.fetchedAt).toLocaleString();
+    $('src-badge').toggleAttribute('hidden', !cat.provenance.synthetic);
+    globe.setCatalog(records.map((r) => {
+      const n = r.OBJECT_NAME.toUpperCase();
+      return n.includes('DEB') || n.includes('FRAG') ? 'debris' : n.includes('R/B') || n.includes('ROCKET') ? 'rocket-body' : 'payload';
+    }));
+    $('status').textContent = `Propagating ${records.length} objects…`;
+    posWorker.postMessage({ type: 'init', records });
+
+    // screen the stations fleet against the catalog and flag conflicts on the globe
+    screenWorker.postMessage({ type: 'init', records });
+    const fleet = await loadFleet(cat, 'stations');
+    screenWorker.postMessage({ type: 'screen', primaries: fleet, thresholdKm: 5, screenKm: 25, windowH: 24 });
+  })();
+
+  const mo = new MutationObserver(() => globe.refreshTheme());
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  window.addEventListener('beforeunload', () => {
+    posWorker.postMessage({ type: 'stop' }); posWorker.terminate(); screenWorker.terminate(); globe.dispose();
+  });
+</script>
+
+<style>
+  .console { display: grid; grid-template-columns: 1fr 320px; height: calc(100dvh - 64px); min-height: 520px; }
+  .console__stage { position: relative; background: var(--base); overflow: hidden; }
+  .console__canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  .console__canvas:active { cursor: grabbing; }
+  .console__hint, .console__status {
+    position: absolute; left: var(--s-4); font-size: var(--t-xs); color: var(--ink-muted);
+    background: color-mix(in srgb, var(--surface) 80%, transparent); border: var(--hairline-w) solid var(--hairline);
+    border-radius: var(--radius-sm); padding: var(--s-2) var(--s-3); pointer-events: none;
+  }
+  .console__hint { bottom: var(--s-4); transition: opacity var(--dur-cal) var(--ease); }
+  .console__hint.is-faded { opacity: 0; }
+  .console__status { top: var(--s-4); }
+
+  .legend {
+    position: absolute; right: var(--s-4); bottom: var(--s-4);
+    display: flex; flex-wrap: wrap; gap: var(--s-3); max-width: 320px; justify-content: flex-end;
+    font-size: var(--t-xs); color: var(--ink-muted);
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    border: var(--hairline-w) solid var(--hairline); border-radius: var(--radius-sm); padding: var(--s-2) var(--s-3);
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend .d { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .legend .pay { background: color-mix(in srgb, var(--ink-muted) 50%, var(--nominal)); }
+  .legend .deb { background: color-mix(in srgb, var(--ink-muted) 60%, var(--advisory)); }
+  .legend .rb { background: color-mix(in srgb, var(--ink-muted) 60%, var(--ink)); }
+  .legend .adv { background: var(--advisory); }
+  .legend .warn { background: var(--warning); }
+  .legend .crit { background: var(--critical); }
+  .legend .sep { width: 1px; height: 14px; background: var(--hairline); }
+
+  .panel { border-left: var(--hairline-w) solid var(--hairline); background: var(--surface); overflow-y: auto; padding: var(--s-5); display: flex; flex-direction: column; gap: var(--s-5); }
+  .panel__head h1 { font-size: var(--t-2); margin: 0 0 var(--s-2); }
+  .panel__scope { margin: 0; font-size: var(--t-xs); color: var(--ink-muted); border-left: 3px solid var(--nominal); padding-left: var(--s-3); }
+  .panel__block h2 { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); margin: 0 0 var(--s-3); }
+  .count { color: var(--ink); }
+  .kv { margin: 0; display: grid; gap: var(--s-2); }
+  .kv > div { display: flex; justify-content: space-between; gap: var(--s-3); font-size: var(--t--1); }
+  .kv dt { color: var(--ink-muted); margin: 0; } .kv dd { margin: 0; color: var(--ink); }
+  .badge { display: inline-block; font: 500 var(--t-xs)/1 var(--font-mono); letter-spacing: 0.08em; padding: 2px 6px; color: var(--advisory); border: var(--hairline-w) solid var(--advisory); border-radius: var(--radius-sm); }
+  .muted { color: var(--ink-muted); } .small { font-size: var(--t-xs); }
+  .tracked { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+  .tracked li { display: grid; grid-template-columns: 1fr auto; gap: var(--s-3); font-size: var(--t--1); }
+  @media (max-width: 860px) {
+    .console { grid-template-columns: 1fr; height: auto; }
+    .console__stage { height: 60dvh; }
+    .panel { border-left: none; border-top: var(--hairline-w) solid var(--hairline); }
+    .legend { display: none; }
+  }
+</style>

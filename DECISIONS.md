@@ -1,0 +1,96 @@
+# DECISIONS.md — Architecture Decision Record
+
+Append-only. One entry per decision. Status: `ACCEPTED` / `SUPERSEDED` / `REJECTED` / `OPEN`.
+Format: Context (why this came up) → Decision → Consequence (what it costs / unlocks).
+
+---
+
+### ADR-001 — Data format: OMM / GP-JSON, not TLE  ·  ACCEPTED
+**Context.** CelesTrak runs out of 5-digit catalog numbers around 2026-07-12; new objects then get 6-digit numbers (100000+) that the fixed-width TLE format cannot represent. A tracker built on TLE parsing breaks at the cutover.
+**Decision.** Ingest and store orbital data in the modern GP formats (OMM, JSON) from the start. Never parse fixed-field TLEs.
+**Consequence.** Survives the cutover. Slightly more work upfront (OMM field mapping) but the propagator (satellite.js) accepts the underlying elements either way.
+
+### ADR-002 — Primary data source: CelesTrak (public, nonprofit)  ·  ACCEPTED
+**Context.** Need accessible public orbital data. Space-Track is government-gated (registration, terms). CelesTrak is an independent 501(c)(3) serving the same GP data freely with developer-friendly JSON.
+**Decision.** CelesTrak GP data is the core source. Space-Track is an optional, user-supplied-credentials enhancement, not a dependency.
+**Consequence.** Zero gating for the public utility. We inherit CelesTrak's bandwidth limits (see ADR-003).
+
+### ADR-003 — Cache-first, screen client-side  ·  ACCEPTED
+**Context.** CelesTrak now throttles above ~100 MB/day per IP and asks users to respect resource limits. GP data only updates a few times daily.
+**Decision.** Fetch GP sets at most as often as they update, cache aggressively (ETag / last-modified, local cache), and compute conjunction screening ourselves client-side with satellite.js (SGP4) rather than re-fetching or scraping SOCRATES live. SOCRATES is a validation reference, not a runtime dependency.
+**Consequence.** Self-contained, respectful of the commons (which is on-brand for a stewardship product), and not dependent on scraping an HTML page whose format may change. Cost: we own the screening math and must validate it against SOCRATES output.
+
+### ADR-004 — Screening, not probability of collision  ·  ACCEPTED
+**Context.** Rigorous Pc requires covariance data that is not publicly available.
+**Decision.** Compute and present geometric miss distance and time-to-closest-approach over a forward window. Do NOT present a probability of collision. Make the scope boundary a visible, permanent part of any risk surface.
+**Consequence.** Honest (satisfies the no-fabrication law). We trade false precision for trust. The brand thesis ("how much room is left") fits miss-distance framing perfectly.
+
+### ADR-005 — Propagation: satellite.js (SGP4 in the browser)  ·  ACCEPTED
+**Context.** Need SGP4 propagation; CelesTrak itself is moving toward validated SGP4 in JavaScript for on-demand, client-side runs.
+**Decision.** Use satellite.js for propagation and screening in a Web Worker to keep the UI thread free.
+**Consequence.** No backend propagation server needed for the MVP. Worker messaging adds some plumbing.
+
+### ADR-006 — Design register: shared-commons instrument, not cockpit  ·  ACCEPTED
+**Context.** The sector defaults to black-void + neon-mono HUD aesthetics; that is exactly what we must not look like.
+**Decision.** Reference register is a public-weather service / field instrument. Calm neutral base in both light and dark, risk-as-color language, one bold signature (the Clearance Caliper).
+**Consequence.** Distinctive, accessible, legible to non-experts. Risk: must execute the restraint precisely or it reads as plain. See `docs/DESIGN.md`.
+
+### ADR-007 — Type: Poppins + IBM Plex Mono  ·  ACCEPTED
+**Context.** Poppins is mandated. It is geometric and civic, the opposite of mil-mono, which supports the thesis.
+**Decision.** Poppins for all human-facing text; IBM Plex Mono only for tabular figures, designators, coordinates, timers (tabular-nums). Two roles, used deliberately.
+**Consequence.** Clear hierarchy and aligned data columns. Self-host both for performance and offline reliability.
+
+### ADR-008 — Risk color ramp is colorblind-safe and never color-alone  ·  ACCEPTED
+**Context.** Pure red/green fails for color-vision deficiency and is a cliché. Alerts must be unambiguous.
+**Decision.** 4-step ramp (nominal / advisory / warning / critical) drawn from a colorblind-safe set, always paired with an icon, a text label, and position. Tokens in `docs/DESIGN.md`.
+**Consequence.** Accessible and distinctive. No state is ever conveyed by hue alone.
+
+### ADR-009 — Stack: Astro + TypeScript (islands)  ·  ACCEPTED (2026-06-14)
+**Context.** The SEO requirement (CLAUDE.md §5) needs real HTML in the response for the public/marketing/methodology routes, while the live console wants client-side propagation. A plain Vite SPA would push everything client-side and weaken SEO.
+**Decision.** Astro in `output: 'static'`. Public routes render to HTML at build time; the console will hydrate as one island. TypeScript throughout. satellite.js (SGP4) runs in a Web Worker (ADR-005). Fonts self-hosted via @fontsource (Poppins + IBM Plex Mono), bundled to woff2.
+**Consequence.** Strong SEO and fast first paint by default, with hydration scoped to where it is needed. Cost: the console island must be authored to hydrate cleanly (no SSR-only assumptions). Phase 0 scaffold built and verified clean against this choice.
+
+### ADR-012 — Self-host fonts via @fontsource, not a CDN  ·  ACCEPTED (2026-06-14)
+**Context.** DESIGN.md mandates self-hosting Poppins + IBM Plex Mono for performance and offline reliability. Hand-converting TTFs to woff2 is possible (Zane's SDB carries Poppins TTFs) but fragile to maintain.
+**Decision.** Use the `@fontsource/poppins` and `@fontsource/ibm-plex-mono` packages, importing only the needed weights. Astro/Vite bundles the woff2 into the build output (`/_astro/`), so the fonts ship with the site (genuinely self-hosted, no third-party request).
+**Consequence.** Reproducible, version-pinned, no external font CDN dependency. If Zane wants the exact SDB Poppins files instead, swap the import for local `@font-face` against `public/fonts/`.
+
+### ADR-013 — Orbital library: ootk-core, not satellite.js  ·  ACCEPTED (2026-06-14) — supersedes ADR-005's library choice
+**Context.** ADR-005 named satellite.js. In practice the current npm `satellite.js` (v7) is a Node/WASM build that loads its core via `node:fs` / `node:worker_threads`; it runs in Node but breaks in the browser (those builtins externalize to nothing). The classic pure-JS `satellite.js` v5 is browser-safe but exposes only `twoline2satrec` (no OMM path), and formatting OMM into fixed-field TLE strings reintroduces the exact 5-digit catalog limit ADR-001 exists to avoid.
+**Decision.** Use `ootk-core` (`Sgp4.createSatrecFromOmm` + `Sgp4.propagate`). It is browser-safe (no Node/WASM deps), OMM-native, and ships Alpha-5 / 6-digit catalog-number helpers, so it is on the right side of the 2026-07-12 cutover. The SGP4-in-a-Web-Worker intent of ADR-005 is unchanged; only the library changed.
+**Consequence.** ADR-001 honored end to end. Validated against the canonical ISS test vector (radius 6735.8 km, agreement ~0.5 km) and the full demo set (800/800 propagate, LEO radius band 6675-7677 km). SGP4 outputs TEME; we render it as quasi-ECI and spin the Earth by GMST (the TEME-vs-J2000 difference is sub-degree, immaterial for a visual map). The adapter parses OMM `EPOCH` into ootk's `{year..doy}` shape and passes `NORAD_CAT_ID` as a string (ootk runs Alpha-5 conversion on it).
+
+### ADR-014 — Worker as ES module + dev-only CelesTrak proxy  ·  ACCEPTED (2026-06-14)
+**Context.** The propagator is a Web Worker that imports an orbital library; bundlers need a format, and local dev needs to reach CelesTrak without a CORS surprise.
+**Decision.** `vite.worker.format = 'es'` (module worker). A dev-only Vite proxy maps `/celestrak/*` to `celestrak.org/NORAD/elements/*`; production fetches CelesTrak directly (it serves permissive CORS) or via a host proxy once ADR-010 lands. `catalog.ts` picks the base URL from `import.meta.env.DEV`.
+**Consequence.** Clean worker bundling and friction-free local data fetch. Production CORS is assumed-good and must be re-verified at deploy (ADR-010).
+
+### ADR-015 — Primary surface is the operator triage console, not the globe  ·  ACCEPTED (2026-06-14)
+**Context.** A first pass built a 3D globe of the catalog as the centrepiece. Zane redirected: build the functional tool something NASA / JPL / SpaceX would actually use. A globe of dots is the sector cliché DESIGN.md bans and is situational eye-candy, not a decision surface; operators live in a conjunction queue and a per-event decision view.
+**Decision.** `/console` is the operator instrument: screen a fleet (primaries) against the catalog, produce a ranked conjunction queue (sortable table: state, primary, secondary, miss, TCA, relative velocity), and a decision detail (live Clearance Caliper, separation-vs-time approach curve, miss/TCA/relative-velocity, primary and secondary element age, honest decision affordances that take no automated action). The globe is retained but demoted to `/map` as a situational view with its own lightweight positions worker.
+**Consequence.** Reads as a credible instrument, not a demo. Two propagation workers now exist (`propagator.ts` screening, `positions.ts` map feed); a small duplication accepted for separation of concerns.
+
+### ADR-016 — Screening method: shell sieve, then coarse sweep, then fine refine  ·  ACCEPTED (2026-06-14)
+**Context.** Full N-by-N screening of the catalog in the browser is infeasible, and operators screen their own assets, not everything against everything.
+**Decision.** Fleet (primaries) vs catalog (secondaries). (1) Sieve candidate pairs by apogee/perigee shell overlap plus the screening distance. (2) Coarse sweep at 120 s over the window, tracking each pair's running minimum separation (propagate the union of involved objects once per step). (3) Refine the minimum at 5 s. Report geometric miss distance, TCA, relative velocity at TCA, and the age of each object's elements (staleness is operationally critical). Threshold and screening distance are operator inputs.
+**Consequence.** Fast and honest: the demo set screens 697 candidate pairs across 720 steps in ~0.2 s and finds 12 real events spanning all four risk states. Remaining: relative-velocity-aware screening volumes, longer-window performance, and validation against CelesTrak SOCRATES (CLAUDE §7).
+
+### ADR-017 — Globe map: coastline vector lines on a dark sphere, no texture  ·  ACCEPTED (2026-06-15)
+**Context.** Several attempts to render continents as a filled equirectangular CANVAS texture all produced pole artifacts (mip-LOD rings, aliasing rings, or a dark cap disc) because an equirectangular texture has an unavoidable singularity at the poles. Filling land as earcut geometry instead broke at the antimeridian (globe-spanning triangles). Both looked unprofessional.
+**Decision.** Render the globe the way real SSA tools do (LeoLabs, Ansys/AGI STK, Cesium without imagery): a solid dark ocean sphere plus crisp coastline **vector lines** drawn as 3D `LineSegments` from the world-atlas polygons. No texture, no land fill, no graticule.
+**Consequence.** Recognizable continents, clean at every angle, zero pole/antimeridian artifacts (lines have no texture singularity). Trade-off: land and ocean are the same fill tone, distinguished by the coastline outline rather than a shaded fill. If a subtle fill is ever wanted, it needs antimeridian-aware polygon clipping, not a naive texture or earcut. Logged after a long debugging loop (see PROGRESS error log).
+
+### ADR-010 — Hosting: Vercel, static first  ·  ACCEPTED (2026-06-15)
+**Context.** Need a host for the static SEO routes plus the client-side console/map. Zane has Vercel + GitHub.
+**Decision.** Deploy the Astro `static` build to Vercel from a GitHub repo (auto-deploy on push). Launch with the browser fetching CelesTrak GP directly in production (the code already switches off the dev proxy via `import.meta.env.DEV`). If CelesTrak CORS blocks the browser, or to be politer to their bandwidth at scale, add a Vercel Edge Function that proxies + caches GP as a fast follow (this is the deferred "edge cache" half of this ADR).
+**Consequence.** Fastest path live. Production data loading must be verified right after first deploy; if it fails, the labelled synthetic fallback shows and the edge proxy becomes the next task.
+
+### ADR-011 — Name + domain: FAIRWAY, fairwayleo.com  ·  ACCEPTED (2026-06-15)
+**Context.** FAIRWAY was a working title. Every single dictionary word (fairway, leeway, clearway, apsis, keepout) is taken on `.com`/`.org`/`.io`, and on `.space` too.
+**Decision.** Keep the built brand FAIRWAY (the wordmark and all copy stay). Domain is `fairwayleo.com` (Fairway + LEO, low Earth orbit), registered through Squarespace 2026-06-15. `fairwayleo.space` and `.org` were available too; `.com` chosen for trust and stable renewal.
+**Consequence.** No rebrand work thrown away; the domain adds the LEO context. `astro.config` `site`, `robots.txt`, and `sitemap.xml` updated to the domain.
+
+---
+
+### OPEN / to decide
+- (none open) — stack, data, design, hosting, and name are all decided. Remaining work is execution (deploy, edge proxy if needed, SEO/Lighthouse polish), tracked in PROGRESS.

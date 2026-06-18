@@ -1,0 +1,69 @@
+/*
+  detail.css — shared styles for the event-detail panel, the Clearance Caliper,
+  the approach chart, risk dots, and the conjunction table rows.
+
+  These elements are created at runtime (innerHTML), so Astro's scoped <style>
+  never reaches them. This file is plain CSS imported by /console and /map, so it
+  is global and styles them on both. Colour flows through the inherited --state
+  custom property set on each row / detail body.
+*/
+
+/* ---- conjunction table rows (console) ---- */
+.qtable .row { cursor: pointer; --state: var(--nominal); border-left: 3px solid transparent; }
+.qtable .row.is-nominal { --state: var(--nominal); }
+.qtable .row.is-advisory { --state: var(--advisory); }
+.qtable .row.is-warning { --state: var(--warning); }
+.qtable .row.is-critical { --state: var(--critical); }
+.qtable .row:hover { background: var(--surface-2); }
+.qtable .row.is-selected { background: var(--surface-2); border-left-color: var(--state); }
+.qtable .row:focus-visible { outline: 2px solid var(--state); outline-offset: -2px; }
+.qtable .st { white-space: nowrap; color: var(--state); font-weight: 500; }
+.qtable .sub { display: block; font-size: var(--t-xs); color: var(--ink-muted); }
+
+/* ---- risk dots + decision tags (table + detail) ---- */
+.dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 2px solid var(--state); vertical-align: -1px; }
+.dot--advisory { background: linear-gradient(90deg, var(--state) 0 50%, transparent 50%); }
+.dot--warning { border-radius: 2px; transform: rotate(45deg); }
+.dot--critical { background: var(--state); }
+.tag { margin-left: 6px; font: 500 10px/1 var(--font-mono); letter-spacing: 0.06em; padding: 2px 5px; border-radius: 4px; border: 1px solid var(--hairline); color: var(--ink-muted); }
+.tag--flag { color: var(--warning); border-color: var(--warning); }
+
+/* ---- event detail body ---- */
+.detail__body { --state: var(--nominal); }
+.detail__body.is-nominal { --state: var(--nominal); }
+.detail__body.is-advisory { --state: var(--advisory); }
+.detail__body.is-warning { --state: var(--warning); }
+.detail__body.is-critical { --state: var(--critical); }
+.detail__body .dh { margin-bottom: var(--s-4); }
+.detail__body .dh__state { display: flex; align-items: center; gap: 6px; color: var(--state); font-weight: 600; margin: 0 0 var(--s-2); }
+.detail__body .dh h2 { font-size: var(--t-1); margin: 0; }
+.detail__body .vs { margin: 2px 0 0; color: var(--ink-muted); }
+.detail__body .sub { color: var(--ink-muted); }
+.detail__body .sub.mono { display: inline; margin-left: 6px; font-size: var(--t-xs); }
+
+.cal { margin: 0 0 var(--s-4); }
+.cal figcaption, .chart figcaption { font-size: var(--t-xs); color: var(--ink-muted); margin-top: 4px; }
+.caliper-svg, .chart-svg { width: 100%; height: auto; display: block; }
+.cal-threshold line { stroke: var(--ink-muted); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.cal-gap { stroke: var(--state); stroke-width: 2; stroke-dasharray: 2 3; opacity: 0.7; }
+.cal-jaw { fill: none; stroke: var(--state); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+.chart { margin: 0 0 var(--s-3); }
+.chart-svg .curve { fill: none; stroke: var(--state); stroke-width: 2; }
+.chart-svg .threshold { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 4 4; }
+.chart-svg .grid { stroke: var(--hairline); stroke-width: 1; }
+.chart-svg .tca { stroke: var(--state); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.7; }
+.chart-svg .tca-dot { fill: var(--state); }
+.chart-svg .ax { fill: var(--ink-muted); font: 9px var(--font-mono); }
+
+.figs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3) var(--s-4); margin: 0 0 var(--s-4); }
+.figs > div { min-width: 0; }
+.figs dt { font-size: var(--t-xs); color: var(--ink-muted); }
+.figs dd { margin: 2px 0 0; color: var(--ink); }
+.figs .big { font-size: var(--t-1); }
+.figs .stale { color: var(--warning); }
+
+.actions { display: flex; gap: var(--s-3); margin-bottom: var(--s-4); flex-wrap: wrap; }
+.actions button { font: 500 var(--t--1)/1 var(--font-sans); color: var(--ink); background: var(--surface); border: var(--hairline-w) solid var(--hairline); border-radius: var(--radius-sm); padding: 9px 14px; cursor: pointer; }
+.actions button:hover { background: var(--surface-2); }
+.actions button.on { border-color: var(--state); color: var(--state); }

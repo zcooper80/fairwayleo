@@ -1,0 +1,17 @@
+# build output
+dist/
+.astro/
+
+# deps
+node_modules/
+
+# the design brain is symlinked in, never committed (CLAUDE.md section 6)
+design-brain
+
+# env + local
+.env
+.env.*
+!.env.example
+
+# os
+.DS_Store

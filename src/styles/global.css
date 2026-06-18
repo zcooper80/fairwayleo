@@ -1,0 +1,109 @@
+/*
+  global.css — base element styles and the silent accessibility floor.
+  Quality floor (CLAUDE.md section 4): AA contrast, visible keyboard focus,
+  reduced-motion respected. Built to, not announced.
+*/
+
+*, *::before, *::after { box-sizing: border-box; }
+
+/* author display rules can otherwise beat the UA [hidden] rule; keep it working */
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: var(--t-0);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3 {
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-display);
+  margin: 0 0 var(--s-4);
+}
+h1 { font-size: var(--t-5); }
+h2 { font-size: var(--t-3); }
+h3 { font-size: var(--t-1); }
+
+p { margin: 0 0 var(--s-4); max-width: var(--measure); }
+
+a { color: inherit; text-underline-offset: 3px; }
+
+/* all numeric data aligns. Mono is the instrument readout, used only where
+   digit alignment carries meaning (designators, distances, timers). */
+.mono,
+[data-mono] {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* visible, generous keyboard focus on every interactive element */
+:focus-visible {
+  outline: 2px solid var(--nominal);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* skip link: present for keyboard + screen-reader users, off-screen until focused */
+.skip-link {
+  position: absolute;
+  left: var(--s-3);
+  top: -3rem;
+  z-index: 100;
+  padding: var(--s-2) var(--s-4);
+  background: var(--surface);
+  color: var(--ink);
+  border: var(--hairline-w) solid var(--hairline);
+  border-radius: var(--radius-sm);
+  transition: top var(--dur-fast) var(--ease);
+}
+.skip-link:focus { top: var(--s-3); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
+}
+
+.wrap { width: min(100% - 2 * var(--s-5), 1100px); margin-inline: auto; }
+
+/* clickable "?" glossary buttons + shared popover (see src/lib/info.ts) */
+.info {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 15px; height: 15px; margin-left: 5px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--hairline);
+  background: transparent; color: var(--ink-muted);
+  font: 600 10px/1 var(--font-sans); cursor: pointer; vertical-align: middle;
+  flex: none;
+}
+.info:hover { color: var(--ink); border-color: var(--ink-muted); }
+.info-pop {
+  position: fixed; z-index: 200; max-width: 280px;
+  background: var(--surface); color: var(--ink);
+  border: var(--hairline-w) solid var(--hairline); border-radius: var(--radius-sm);
+  padding: var(--s-3) var(--s-4);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.info-pop strong { display: block; margin-bottom: 4px; font-size: var(--t--1); color: var(--ink); }
+.info-pop span { font-size: var(--t-xs); line-height: 1.5; color: var(--ink-muted); }
+
+/* honor the user's motion preference. The caliper snaps instead of animating. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
