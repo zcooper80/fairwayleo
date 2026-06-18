@@ -19,15 +19,17 @@ export const FLEET_GROUPS: { id: string; label: string }[] = [
   { id: 'active', label: 'Entire active set (heavy)' },
 ];
 
-const CELESTRAK = 'https://celestrak.org/NORAD/elements/gp.php';
-// in dev we go through a Vite proxy (astro.config.mjs) to sidestep any CORS quirk
-const BASE = import.meta.env.DEV ? '/celestrak/gp.php' : CELESTRAK;
-
 const MIN_REFRESH_MS = 6 * 60 * 60 * 1000; // GP data updates only a few times daily
 const CACHE_NS = 'fairway-gp-v1';
 
+// CelesTrak does not allow cross-origin fetches from the browser, so we never hit
+// it directly. In dev a Vite proxy stands in; in production the same-origin Vercel
+// edge function `/api/gp` proxies + caches it (ADR-010, ADR-014).
 function url(group: string): string {
-  return `${BASE}?GROUP=${encodeURIComponent(group)}&FORMAT=JSON`;
+  const g = encodeURIComponent(group);
+  return import.meta.env.DEV
+    ? `/celestrak/gp.php?GROUP=${g}&FORMAT=JSON`
+    : `/api/gp?group=${g}`;
 }
 
 interface CacheMeta { fetchedAt: string; count: number; url: string; }

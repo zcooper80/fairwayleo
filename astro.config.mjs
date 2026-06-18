@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
+import vercel from '@astrojs/vercel/serverless';
 
 // Static output. The public/marketing/methodology routes are real HTML in the
 // response (CLAUDE.md section 5). The live console hydrates as one island later.
@@ -7,7 +8,10 @@ import { defineConfig } from 'astro/config';
 // Open Graph absolute URLs. Domain registered 2026-06-15 (ADR-011, ADR-010).
 export default defineConfig({
   site: 'https://fairwayleo.com',
-  output: 'static',
+  // hybrid: all pages prerender to static HTML as before; only /api/gp runs as a
+  // Vercel function (the CelesTrak proxy). Adapter required for that one endpoint.
+  output: 'hybrid',
+  adapter: vercel(),
   trailingSlash: 'ignore',
   build: { inlineStylesheets: 'auto' },
   vite: {
