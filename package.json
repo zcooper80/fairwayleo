@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.0",
   "private": true,
-  "engines": { "node": "22.x" },
+  "engines": { "node": "20.x" },
   "description": "Conjunction-screening decision console (working title FAIRWAY). Public orbital data, screening not Pc.",
   "scripts": {
     "dev": "astro dev",
