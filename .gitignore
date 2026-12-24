@@ -15,3 +15,6 @@ design-brain
 
 # os
 .DS_Store
+
+# vercel adapter build output
+.vercel/

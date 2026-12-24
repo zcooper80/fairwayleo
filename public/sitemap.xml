@@ -5,4 +5,5 @@
   <url><loc>https://fairwayleo.com/map</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
   <url><loc>https://fairwayleo.com/methodology</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://fairwayleo.com/about</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://fairwayleo.com/donate</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
 </urlset>
