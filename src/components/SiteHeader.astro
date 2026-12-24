@@ -2,10 +2,14 @@
 // SiteHeader.astro — the persistent calm header (docs/DESIGN.md, Layout).
 // Wordmark, primary nav, and the theme toggle. Live data provenance lives in
 // each page's own panel, so the header asserts nothing about the data.
+//
+// Mobile: the nav collapses behind a hamburger (progressive enhancement). With
+// no JS the nav falls back to a visible wrapping row, so every link stays
+// reachable either way.
 import ThemeToggle from './ThemeToggle.astro';
 ---
 
-<header class="site-header">
+<header class="site-header" data-nav>
   <div class="wrap site-header__inner">
     <a class="brand" href="/">
       <span class="brand__mark" aria-hidden="true"></span>
@@ -13,7 +17,7 @@ import ThemeToggle from './ThemeToggle.astro';
       <span class="brand__tag">orbital clearance, in public</span>
     </a>
 
-    <nav class="site-nav" aria-label="Primary">
+    <nav class="site-nav" id="site-menu" aria-label="Primary">
       <a href="/console">Console</a>
       <a href="/map">Map</a>
       <a href="/methodology">Methodology</a>
@@ -23,6 +27,15 @@ import ThemeToggle from './ThemeToggle.astro';
 
     <div class="site-header__meta">
       <ThemeToggle />
+      <button
+        type="button"
+        class="nav-toggle"
+        aria-expanded="false"
+        aria-controls="site-menu"
+        aria-label="Open menu"
+      >
+        <span class="nav-toggle__box" aria-hidden="true"><span class="nav-toggle__bar"></span></span>
+      </button>
     </div>
   </div>
 </header>
@@ -76,18 +89,39 @@ import ThemeToggle from './ThemeToggle.astro';
   .site-header__meta {
     display: flex;
     align-items: center;
-    gap: var(--s-5);
+    gap: var(--s-4);
   }
-  .provenance {
-    margin: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s-2);
-    font-size: var(--t-xs);
-    color: var(--ink-muted);
+
+  /* Hamburger: hidden until the viewport is narrow AND JS has enhanced the nav */
+  .nav-toggle {
+    display: none;
+    appearance: none;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    color: var(--ink);
+    padding: var(--s-2);
+    margin: calc(-1 * var(--s-2)); /* keep a 44px tap target without bulking the bar */
   }
-  .provenance__label { letter-spacing: 0.02em; }
-  .provenance__value { color: var(--ink); }
+  .nav-toggle__box { position: relative; display: block; width: 22px; height: 16px; }
+  .nav-toggle__bar,
+  .nav-toggle__bar::before,
+  .nav-toggle__bar::after {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--ink);
+    border-radius: 2px;
+    transition: transform 180ms ease, opacity 180ms ease;
+  }
+  .nav-toggle__bar { top: 7px; }
+  .nav-toggle__bar::before { content: ''; top: -6px; }
+  .nav-toggle__bar::after { content: ''; top: 6px; }
+  /* open state morphs the bars into an X */
+  .nav-toggle[aria-expanded='true'] .nav-toggle__bar { background: transparent; }
+  .nav-toggle[aria-expanded='true'] .nav-toggle__bar::before { transform: translateY(6px) rotate(45deg); }
+  .nav-toggle[aria-expanded='true'] .nav-toggle__bar::after { transform: translateY(-6px) rotate(-45deg); }
 
   .tag-demo {
     font: 500 var(--t-xs) / 1 var(--font-mono);
@@ -100,17 +134,15 @@ import ThemeToggle from './ThemeToggle.astro';
 
   @media (max-width: 720px) {
     .brand__tag { display: none; }
-    .provenance { display: none; }
     .site-nav { gap: var(--s-4); margin-right: var(--s-3); }
   }
 
-  /* Below ~620px a single header row no longer fits (brand + 5 nav links +
-     toggle). Stack it: brand and the theme toggle share the top row, the nav
-     drops to its own full-width row and wraps. No horizontal drift, every link
-     still visible and tappable. */
+  /* Below ~620px the nav no longer fits beside the brand and toggle. */
   @media (max-width: 620px) {
     .site-header__inner { flex-wrap: wrap; gap: var(--s-3); }
     .brand { margin-right: auto; }
+
+    /* No-JS fallback: the nav drops to its own full-width wrapping row. */
     .site-nav {
       order: 3;
       width: 100%;
@@ -119,7 +151,69 @@ import ThemeToggle from './ThemeToggle.astro';
       gap: var(--s-3) var(--s-5);
       font-size: var(--t-0);
     }
-    /* comfortable tap targets on the nav links */
     .site-nav a { padding-block: var(--s-2); }
+
+    /* Enhanced: collapse the nav behind the hamburger. */
+    .site-header[data-enhanced] .nav-toggle { display: inline-flex; align-items: center; }
+    .site-header[data-enhanced] .site-nav {
+      display: none;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      padding-block: var(--s-2) var(--s-3);
+    }
+    .site-header[data-enhanced] .site-nav.is-open { display: flex; }
+    .site-header[data-enhanced] .site-nav a { padding-block: var(--s-3); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-toggle__bar,
+    .nav-toggle__bar::before,
+    .nav-toggle__bar::after { transition: none; }
   }
 </style>
+
+<script>
+  // Progressive enhancement: collapse the nav behind the hamburger on small
+  // screens. Keyboard + screen-reader friendly (aria-expanded, Escape, focus
+  // return), closes on outside click, link click, and when widened to desktop.
+  const header = document.querySelector('.site-header[data-nav]') as HTMLElement | null;
+  const btn = header?.querySelector('.nav-toggle') as HTMLButtonElement | null;
+  const nav = header?.querySelector('#site-menu') as HTMLElement | null;
+
+  if (header && btn && nav) {
+    header.dataset.enhanced = '';
+
+    const isOpen = () => nav.classList.contains('is-open');
+    const setOpen = (open: boolean) => {
+      nav.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open));
+      btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    };
+
+    btn.addEventListener('click', () => {
+      const next = !isOpen();
+      setOpen(next);
+      if (next) (nav.querySelector('a') as HTMLElement | null)?.focus();
+    });
+
+    nav.querySelectorAll('a').forEach((a) =>
+      a.addEventListener('click', () => setOpen(false)),
+    );
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isOpen()) {
+        setOpen(false);
+        btn.focus();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (isOpen() && !header.contains(e.target as Node)) setOpen(false);
+    });
+
+    // If the viewport grows past the mobile breakpoint, clear the open state.
+    const mq = window.matchMedia('(max-width: 620px)');
+    mq.addEventListener('change', (e) => { if (!e.matches) setOpen(false); });
+  }
+</script>
