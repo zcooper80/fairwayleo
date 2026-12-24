@@ -5,6 +5,11 @@ Format: Context (why this came up) → Decision → Consequence (what it costs /
 
 ---
 
+### ADR-020 — Daily automated evaluation + fix loop  ·  ACCEPTED
+**Context.** FAIRWAY is live and is Zane's portfolio case study, but nothing watched it after launch. Zane asked (2026-12-24) for daily auto-evaluation, fixes, and improvements that keep it always functional and keep improving the UI/UX and features.
+**Decision.** A read-only harness (`eval/daily_eval.mjs`, zero-dependency Node) checks route health, SEO, the live data endpoint, §1 scope-boundary presence, §2 DEMO-label integrity, and §4 accessibility floors (live + local modes; exit code = FAIL count). A daily cloud-only scheduled task ("FairwayLEO daily evaluation", 4:17 AM PT, auto mode) runs it, fixes FAILs at root, and makes one weekday-rotating improvement, publishing via branch → PR → Vercel preview → eval the preview → auto-merge only tested small changes. It holds redesigns, non-trivial new features, data/API-contract changes, anything with a cost, and anything untestable for Zane's explicit yes. This mirrors the house pattern already running on Mood of the World and SCOTUS Lens.
+**Consequence.** The site is continuously checked and compounds small improvements without manual effort, while the guardrails (no fabrication, AA, scope boundary, house voice) and the "big changes need a yes" rule keep autonomous changes safe. Cost: a daily session; larger features still wait for Zane. The harness must be extended whenever a new class of error slips through (the Sunday rotation).
+
 ### ADR-001 — Data format: OMM / GP-JSON, not TLE  ·  ACCEPTED
 **Context.** CelesTrak runs out of 5-digit catalog numbers around 2026-07-12; new objects then get 6-digit numbers (100000+) that the fixed-width TLE format cannot represent. A tracker built on TLE parsing breaks at the cutover.
 **Decision.** Ingest and store orbital data in the modern GP formats (OMM, JSON) from the start. Never parse fixed-field TLEs.
