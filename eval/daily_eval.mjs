@@ -23,7 +23,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DEFAULT_BASE = 'https://fairwayleo.com';
-const ROUTES = ['/', '/console', '/map', '/about', '/methodology'];
+const ROUTES = ['/', '/console', '/map', '/about', '/methodology', '/donate'];
 // Surfaces that present a risk reading must keep the scope boundary visible (§1).
 const RISK_ROUTES = ['/', '/console', '/methodology'];
 const DATA_GROUPS = ['stations']; // small group; never fetch the ~6MB active set in eval
