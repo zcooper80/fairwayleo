@@ -101,6 +101,25 @@ import ThemeToggle from './ThemeToggle.astro';
   @media (max-width: 720px) {
     .brand__tag { display: none; }
     .provenance { display: none; }
-    .site-nav { gap: var(--s-3); margin-right: var(--s-3); }
+    .site-nav { gap: var(--s-4); margin-right: var(--s-3); }
+  }
+
+  /* Below ~620px a single header row no longer fits (brand + 5 nav links +
+     toggle). Stack it: brand and the theme toggle share the top row, the nav
+     drops to its own full-width row and wraps. No horizontal drift, every link
+     still visible and tappable. */
+  @media (max-width: 620px) {
+    .site-header__inner { flex-wrap: wrap; gap: var(--s-3); }
+    .brand { margin-right: auto; }
+    .site-nav {
+      order: 3;
+      width: 100%;
+      margin: 0;
+      flex-wrap: wrap;
+      gap: var(--s-3) var(--s-5);
+      font-size: var(--t-0);
+    }
+    /* comfortable tap targets on the nav links */
+    .site-nav a { padding-block: var(--s-2); }
   }
 </style>
