@@ -288,7 +288,7 @@ const description =
   .badge { font: 500 var(--t-xs)/1 var(--font-mono); letter-spacing: 0.08em; padding: 2px 6px; color: var(--advisory); border: var(--hairline-w) solid var(--advisory); border-radius: var(--radius-sm); margin-bottom: 2px; }
 
   .grid { display: grid; grid-template-columns: 1fr 380px; flex: 1; min-height: 0; }
-  .queue { overflow: auto; border-right: var(--hairline-w) solid var(--hairline); }
+  .queue { overflow: auto; }
 
   .qtable { width: 100%; border-collapse: collapse; font-size: var(--t--1); }
   .qtable thead th { position: sticky; top: 0; background: var(--surface); border-bottom: var(--hairline-w) solid var(--hairline); text-align: left; padding: var(--s-2) var(--s-3); font-size: var(--t-xs); color: var(--ink-muted); font-weight: 500; }
@@ -299,11 +299,11 @@ const description =
   .qtable td.num { text-align: right; }
   .qtable .empty td { color: var(--ink-muted); padding: var(--s-5); text-align: center; }
   .sub { display: block; font-size: var(--t-xs); color: var(--ink-muted); }
-  .row { cursor: pointer; --state: var(--nominal); border-left: 3px solid transparent; }
+  .row { cursor: pointer; --state: var(--nominal); }
   .row.is-nominal { --state: var(--nominal); } .row.is-advisory { --state: var(--advisory); }
   .row.is-warning { --state: var(--warning); } .row.is-critical { --state: var(--critical); }
-  .row:hover { background: var(--surface-2); }
-  .row.is-selected { background: var(--surface-2); border-left-color: var(--state); }
+  .row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .row.is-selected { background: var(--surface-2); }
   .row:focus-visible { outline: 2px solid var(--state); outline-offset: -2px; }
   .st { white-space: nowrap; color: var(--state); font-weight: 500; }
   .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 2px solid var(--state); vertical-align: -1px; }
@@ -313,10 +313,11 @@ const description =
   .tag { margin-left: 6px; font: 500 10px/1 var(--font-mono); letter-spacing: 0.06em; padding: 2px 5px; border-radius: 4px; border: 1px solid var(--hairline); color: var(--ink-muted); }
   .tag--flag { color: var(--warning); border-color: var(--warning); }
 
-  .detail { overflow: auto; padding: var(--s-5); --state: var(--nominal); }
+  /* Separated from the queue by surface contrast, not a vertical rule. */
+  .detail { overflow: auto; padding: var(--s-5); --state: var(--nominal); background: var(--surface); }
   .detail__empty { display: flex; flex-direction: column; gap: var(--s-4); }
   .muted { color: var(--ink-muted); }
-  .scope { font-size: var(--t-xs); color: var(--ink-muted); border-left: 3px solid var(--nominal); padding-left: var(--s-3); }
+  .scope { font-size: var(--t-xs); color: var(--ink-muted); }
 
   .detail__body.is-nominal { --state: var(--nominal); } .detail__body.is-advisory { --state: var(--advisory); }
   .detail__body.is-warning { --state: var(--warning); } .detail__body.is-critical { --state: var(--critical); }

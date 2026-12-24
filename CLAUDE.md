@@ -65,6 +65,8 @@ Zane's established copy rules. Apply them to every word that ships.
 - Glowing starfield with thin lines and floating dots.
 - Monospace-everything terminal cosplay.
 - A single bright "brand accent" used decoratively.
+- Vertical rule lines of any kind: decorative column dividers, 1px vertical separators between inline items, and the colored left-border "callout" bar on notes or quotes. Separate regions with spacing or a surface shift, never a line.
+- Other obvious AI-design tells: emoji icons or bullets, gradient hero blobs, left-accent callout cards, pill-badge clutter, and em dashes in copy. Keep it flat, quiet, and typographic.
 
 **Type:** Poppins for all human-facing text (display + body, set the weights deliberately). One data mono (IBM Plex Mono) for tabular figures, designators, coordinates, and timers — used only where alignment of digits matters.
 
