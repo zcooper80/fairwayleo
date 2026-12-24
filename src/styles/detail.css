@@ -9,13 +9,14 @@
 */
 
 /* ---- conjunction table rows (console) ---- */
-.qtable .row { cursor: pointer; --state: var(--nominal); border-left: 3px solid transparent; }
+.qtable .row { cursor: pointer; --state: var(--nominal); }
 .qtable .row.is-nominal { --state: var(--nominal); }
 .qtable .row.is-advisory { --state: var(--advisory); }
 .qtable .row.is-warning { --state: var(--warning); }
 .qtable .row.is-critical { --state: var(--critical); }
-.qtable .row:hover { background: var(--surface-2); }
-.qtable .row.is-selected { background: var(--surface-2); border-left-color: var(--state); }
+/* hover and selection read by background weight, not a left-accent bar */
+.qtable .row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.qtable .row.is-selected { background: var(--surface-2); }
 .qtable .row:focus-visible { outline: 2px solid var(--state); outline-offset: -2px; }
 .qtable .st { white-space: nowrap; color: var(--state); font-weight: 500; }
 .qtable .sub { display: block; font-size: var(--t-xs); color: var(--ink-muted); }
