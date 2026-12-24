@@ -1,0 +1,121 @@
+---
+// SiteFooter.astro — the site-wide footer. Same structure and copyright as the
+// other DecodeTheVote LLC sites (SCOTUS Lens, DecodeTheVote): a brand blurb, a
+// few link columns, a support link, and the company copyright line. Rendered in
+// FAIRWAY's calm register (hairline borders, tokens, house voice) rather than
+// copied styling.
+const year = 2026;
+const dtvUrl = 'https://www.decodethevote.com';
+---
+
+<footer class="site-footer">
+  <div class="wrap site-footer__inner">
+    <div class="site-footer__cols">
+      <div class="site-footer__brand">
+        <a class="brand" href="/">
+          <span class="brand__mark" aria-hidden="true"></span>
+          <span class="brand__word">FAIRWAY</span>
+        </a>
+        <p class="site-footer__blurb">
+          A conjunction-screening instrument for low Earth orbit, built on public data.
+          It screens geometry, it does not compute a probability of collision.
+        </p>
+      </div>
+
+      <nav class="site-footer__col" aria-label="Explore">
+        <h2 class="site-footer__head">Explore</h2>
+        <ul>
+          <li><a href="/console">Console</a></li>
+          <li><a href="/map">Map</a></li>
+          <li><a href="/methodology">Methodology</a></li>
+          <li><a href="/about">About</a></li>
+        </ul>
+      </nav>
+
+      <nav class="site-footer__col" aria-label="Support">
+        <h2 class="site-footer__head">Support</h2>
+        <ul>
+          <li><a class="site-footer__support" href="/donate">Support FAIRWAY</a></li>
+          <li><a href={dtvUrl} rel="noopener">DecodeTheVote, our sister site</a></li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="site-footer__legal">
+      <p class="site-footer__copyright">&copy; {year} DecodeTheVote LLC. All rights reserved.</p>
+      <p class="site-footer__tag">orbital clearance, in public</p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    border-top: var(--hairline-w) solid var(--hairline);
+    background: var(--surface);
+    margin-top: var(--s-8);
+  }
+  .site-footer__inner { padding-block: var(--s-7); }
+
+  .site-footer__cols {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: var(--s-6);
+    margin-bottom: var(--s-6);
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-3);
+    text-decoration: none;
+    color: var(--ink);
+    margin-bottom: var(--s-3);
+  }
+  .brand__mark {
+    width: 16px; height: 16px;
+    border: 2px solid var(--nominal);
+    border-left-width: 4px; border-right-width: 4px;
+    border-top: none; border-bottom: none;
+    border-radius: 2px;
+  }
+  .brand__word { font-weight: 600; letter-spacing: 0.06em; font-size: var(--t-1); }
+  .site-footer__blurb {
+    color: var(--ink-muted);
+    font-size: var(--t--1);
+    max-width: 40ch;
+    margin: 0;
+  }
+
+  .site-footer__head {
+    font-size: var(--t-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--ink);
+    margin: 0 0 var(--s-4);
+    font-weight: 600;
+  }
+  .site-footer__col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+  .site-footer__col a {
+    text-decoration: none;
+    color: var(--ink-muted);
+    font-size: var(--t--1);
+  }
+  .site-footer__col a:hover { color: var(--ink); }
+  .site-footer__support { color: var(--ink); font-weight: 500; }
+
+  .site-footer__legal {
+    border-top: var(--hairline-w) solid var(--hairline);
+    padding-top: var(--s-5);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+  }
+  .site-footer__copyright,
+  .site-footer__tag { margin: 0; font-size: var(--t-xs); color: var(--ink-muted); }
+
+  @media (max-width: 720px) {
+    .site-footer__cols { grid-template-columns: 1fr 1fr; }
+    .site-footer__brand { grid-column: 1 / -1; }
+  }
+</style>

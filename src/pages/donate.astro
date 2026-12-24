@@ -1,0 +1,244 @@
+---
+import Base from '../layouts/Base.astro';
+
+// Contributions use DecodeTheVote's Stripe Payment Link (account holder:
+// DecodeTheVote LLC), the same account the other sister sites use. Stripe hosts
+// checkout, so there is no card data, secret key, or server route here.
+// client_reference_id tags contributions that came from FAIRWAY so they can be
+// told apart in Stripe. One account, one set of rules: if the certification or
+// terms change on the other sites, change them here.
+const PAYMENT_LINK =
+  'https://buy.stripe.com/00w14mgFe2i2aFc8SL87K01?client_reference_id=fairwayleo';
+const DTV_URL = 'https://www.decodethevote.com';
+const CONTACT_EMAIL = 'admin@decodethevote.com';
+
+const CONTRIBUTOR_CERTIFICATION =
+  'I certify that I am not a candidate for public office, an elected official, a campaign or campaign committee, a political party, a PAC or other partisan organization, or a lobbyist, and that I am not contributing on behalf of any of them. This contribution is my own money.';
+
+const CONTRIBUTION_TERMS = [
+  'Contributions are received by DecodeTheVote LLC, a California limited liability company. It is not a charity or a tax-exempt organization.',
+  'Contributions are not tax-deductible as charitable contributions for federal or state income tax purposes.',
+  'Contributions are voluntary. They buy no goods, services, access or influence, and they do not change what FAIRWAY publishes or how it screens any object, operator or approach.',
+  'We do not accept contributions from candidates for public office, elected officials, campaigns or campaign committees, political parties, PACs, partisan organizations or lobbyists, or from anyone giving on their behalf. Every contributor must certify this before contributing.',
+  'Payments are processed by Stripe. We never see or store your card number, and Stripe emails your receipt.',
+];
+
+const title = 'Support FAIRWAY: keep orbital screening free and open';
+const description =
+  'Contributions help pay for hosting and the work of keeping FAIRWAY, a free conjunction-screening instrument on public orbital data, running and current.';
+---
+
+<Base title={title} description={description} path="/donate">
+  <section class="wrap donate">
+    <p class="eyebrow">Support</p>
+    <h1>Keep FAIRWAY free.</h1>
+    <p class="lede">
+      Contributions help pay for hosting and the work of keeping the catalog current
+      and the screening honest. FAIRWAY stays free, with no account and no paywall.
+    </p>
+
+    <div class="donate__grid">
+      <!-- Contribute -->
+      <section class="contribute" aria-labelledby="contribute-h">
+        <h2 id="contribute-h">Contribute by card</h2>
+        <p class="contribute__sub">
+          One time, any amount. Checkout is on Stripe's secure page and carries the
+          DecodeTheVote name. Not tax-deductible.
+        </p>
+
+        <label class="cert">
+          <input type="checkbox" id="cert-box" class="cert__box" />
+          <span class="cert__text">{CONTRIBUTOR_CERTIFICATION}</span>
+        </label>
+
+        <a
+          id="contribute-btn"
+          href={PAYMENT_LINK}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="contribute__btn"
+          aria-disabled="true"
+          tabindex="-1"
+        >
+          <span class="contribute__btn-label">Tick the box to continue</span>
+        </a>
+        <p class="contribute__note" id="contribute-note">
+          Checkout opens in a new tab on Stripe.
+        </p>
+      </section>
+
+      <!-- Affiliation -->
+      <section class="affiliation" aria-labelledby="affiliation-h">
+        <p class="eyebrow">Our sister site</p>
+        <h2 id="affiliation-h">Why your receipt says DecodeTheVote</h2>
+        <p>
+          FAIRWAY and <a href={DTV_URL} rel="noopener">DecodeTheVote</a> are projects
+          from DecodeTheVote LLC. FAIRWAY screens close approaches in low Earth orbit.
+          DecodeTheVote is a nonpartisan voter guide to candidates, officials and
+          ballot measures, built from official sources.
+        </p>
+        <p>
+          Both sites share one contribution account in the company's name. That is the
+          name you will see at checkout, and your contribution helps keep this work
+          running.
+        </p>
+        <a class="btn" href={DTV_URL} rel="noopener">Visit DecodeTheVote</a>
+      </section>
+    </div>
+
+    <!-- Terms -->
+    <section class="terms" aria-labelledby="terms-h">
+      <h2 id="terms-h">About your contribution</h2>
+      <ul>
+        {CONTRIBUTION_TERMS.map((term) => <li>{term}</li>)}
+      </ul>
+      <p class="terms__contact">
+        Questions about a contribution, including one made by mistake:
+        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. See also DecodeTheVote's
+        <a href={`${DTV_URL}/legal`} rel="noopener">legal terms</a> and
+        <a href="/methodology">how FAIRWAY screens conjunctions</a>.
+      </p>
+    </section>
+  </section>
+</Base>
+
+<script>
+  // Progressive enhancement: the contribute link is inert until the contributor
+  // ticks the certification. Works with keyboard and screen readers (aria-disabled
+  // + tabindex), and the link still carries a real href so it is honest markup.
+  const box = document.getElementById('cert-box') as HTMLInputElement | null;
+  const btn = document.getElementById('contribute-btn') as HTMLAnchorElement | null;
+  const label = btn?.querySelector('.contribute__btn-label');
+  if (box && btn && label) {
+    const sync = () => {
+      const on = box.checked;
+      btn.setAttribute('aria-disabled', String(!on));
+      btn.tabIndex = on ? 0 : -1;
+      label.textContent = on ? 'Contribute by card' : 'Tick the box to continue';
+    };
+    box.addEventListener('change', sync);
+    // Block activation (click, Enter, Space) while disabled.
+    const guard = (e: Event) => {
+      if (btn.getAttribute('aria-disabled') === 'true') {
+        e.preventDefault();
+        box.focus();
+      }
+    };
+    btn.addEventListener('click', guard);
+    btn.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && btn.getAttribute('aria-disabled') === 'true') guard(e);
+    });
+    sync();
+  }
+</script>
+
+<style>
+  .donate { padding-block: var(--s-7) var(--s-8); }
+  .eyebrow {
+    font: 500 var(--t-xs) / 1 var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    margin: 0 0 var(--s-3);
+  }
+  .lede {
+    font-size: var(--t-1);
+    color: var(--ink-muted);
+    max-width: 52ch;
+    margin-bottom: var(--s-7);
+  }
+
+  .donate__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-7);
+    align-items: start;
+  }
+
+  /* Contribute card */
+  .contribute {
+    border: var(--hairline-w) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: var(--s-6);
+  }
+  .contribute h2 { margin-bottom: var(--s-2); font-size: var(--t-2); }
+  .contribute__sub { color: var(--ink-muted); font-size: var(--t--1); margin-bottom: var(--s-5); }
+
+  .cert {
+    display: flex;
+    gap: var(--s-3);
+    align-items: flex-start;
+    padding: var(--s-4);
+    margin-bottom: var(--s-5);
+    border: var(--hairline-w) solid var(--hairline);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    cursor: pointer;
+  }
+  .cert__box {
+    margin-top: 2px;
+    width: 20px; height: 20px;
+    flex-shrink: 0;
+    accent-color: var(--nominal);
+    cursor: pointer;
+  }
+  .cert__text { font-size: var(--t--1); line-height: var(--leading-body); }
+
+  .contribute__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    width: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--nominal);
+    color: var(--nominal-ink);
+    text-decoration: none;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .contribute__btn:hover { filter: brightness(1.06); }
+  .contribute__btn[aria-disabled='true'] {
+    background: var(--surface-2);
+    color: var(--ink-muted);
+    cursor: not-allowed;
+    pointer-events: auto; /* keep it clickable so the guard can nudge focus to the box */
+  }
+  .contribute__note { font-size: var(--t-xs); color: var(--ink-muted); margin: var(--s-3) 0 0; }
+
+  /* Affiliation */
+  .affiliation h2 { font-size: var(--t-2); margin-bottom: var(--s-4); }
+  .affiliation p { color: var(--ink-muted); }
+  .affiliation a { color: var(--ink); }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    margin-top: var(--s-3);
+    padding: var(--s-3) var(--s-5);
+    border: var(--hairline-w) solid var(--hairline);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .btn:hover { background: var(--surface-2); }
+
+  /* Terms */
+  .terms {
+    border-top: var(--hairline-w) solid var(--hairline);
+    margin-top: var(--s-8);
+    padding-top: var(--s-6);
+    max-width: 68ch;
+  }
+  .terms h2 { font-size: var(--t-1); margin-bottom: var(--s-4); }
+  .terms ul { padding-left: var(--s-5); display: grid; gap: var(--s-3); }
+  .terms li { color: var(--ink-muted); font-size: var(--t--1); max-width: 68ch; }
+  .terms__contact { font-size: var(--t--1); color: var(--ink-muted); margin-top: var(--s-5); }
+  .terms__contact a { color: var(--ink); }
+
+  @media (max-width: 760px) {
+    .donate__grid { grid-template-columns: 1fr; gap: var(--s-6); }
+  }
+</style>

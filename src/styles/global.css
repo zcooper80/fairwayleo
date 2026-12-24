@@ -21,7 +21,12 @@ body {
   line-height: var(--leading-body);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* sticky footer: the shell fills the viewport, the footer rests at the bottom */
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
+#main { flex: 1 0 auto; }
 
 h1, h2, h3 {
   font-weight: 600;
