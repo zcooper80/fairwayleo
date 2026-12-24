@@ -9,7 +9,11 @@
 /* author display rules can otherwise beat the UA [hidden] rule; keep it working */
 [hidden] { display: none !important; }
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; overflow-x: hidden; }
+
+/* Media never forces the page wider than the viewport (guards the WebGL map
+   canvas, SVGs, and images against lateral drift on small screens). */
+img, svg, canvas, video { max-width: 100%; }
 
 body {
   margin: 0;
