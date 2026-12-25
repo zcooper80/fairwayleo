@@ -6,6 +6,26 @@ never as a pass.
 
 ---
 
+## 2026-12-25 — Fri (feature: console CSV export)
+
+- Build: passes. Production deploy `dpl_CLoc2U6agwxyX4M7NKKGDvkppmYY` (commit
+  b102f2d) **READY** — live site is updating normally.
+- Live eval (`https://fairwayleo.com`): **65 PASS, 0 WARN, 0 FAIL — clean**
+  (12-24 baseline was 56 PASS; same harness, more checks passing). No FAILs to
+  fix.
+- Visual check ran at 390px and 1280px, light and dark, all six routes. Clean:
+  globe renders real data (17,004 objects, retrieved 12-25), no vertical rules,
+  no AI-design tropes.
+- Shipped (Fri rotation = feature): "Export CSV" on `/console`. Downloads the
+  current screening results with a commented provenance + scope header block
+  (screening-not-Pc line, source/URL/retrieval time, DEMO marker when synthetic,
+  screening params) then one row per event. Client-side Blob, no dependency, no
+  API change, nothing stored. ADR-021. Local eval after the change: 64/0/0 clean.
+- Not run: nothing — build, live eval, visual check, and a browser download test
+  all ran.
+- Still watching: Node drift (harmless, runtime-rewrite step holds); the
+  pre-existing `node:zlib` check-only type error in gp.ts (build unaffected).
+
 ## 2026-12-24 — baseline
 
 - Harness added (`eval/daily_eval.mjs`): read-only checks for route health, SEO
