@@ -35,6 +35,7 @@ const description =
       <button class="run" id="run" type="submit">Screen</button>
       <p class="bar__status" id="bar-status" role="status" aria-live="polite">Loading catalog…</p>
       <span id="src-badge" class="badge" hidden>DEMO DATA</span>
+      <button type="button" id="export" class="export" hidden aria-label="Download the current screening results as a CSV file">Export CSV</button>
     </form>
 
     <div class="grid">
@@ -75,7 +76,7 @@ const description =
   import { caliperSvg } from '../lib/caliper';
   import { approachChart } from '../lib/chart';
   import { infoBtn, initInfo } from '../lib/info';
-  import type { OmmRecord, ConjunctionEvent, ApproachDetail, RiskState } from '../lib/types';
+  import type { OmmRecord, ConjunctionEvent, ApproachDetail, RiskState, Provenance } from '../lib/types';
 
   initInfo();
   const $ = (id: string) => document.getElementById(id)!;
@@ -88,6 +89,8 @@ const description =
   const decisions = new Map<string, 'ack' | 'flag'>();
   const key = (e: ConjunctionEvent) => `${e.primaryNorad}_${e.secondaryNorad}`;
   const tcaCells: { el: HTMLElement; iso: string }[] = [];
+  let provenance: Provenance | null = null;
+  let lastScreen: { thr: number; scr: number; win: number; fleetLabel: string; fleetCount: number } | null = null;
 
   const worker = new Worker(new URL('../workers/propagator.ts', import.meta.url), { type: 'module' });
 
@@ -103,6 +106,7 @@ const description =
       $('bar-status').textContent = `${events.length} event(s) under screening across ${fleet.length} primaries (${m.screenedPairs} pairs checked)${crit ? `, ${crit} critical` : ''}.`;
       sortEvents();
       renderRows();
+      $('export').toggleAttribute('hidden', events.length === 0);
       if (events.length) selectRow(0);
       else { selected = -1; showEmptyDetail(); }
     } else if (m.type === 'detail') {
@@ -245,8 +249,71 @@ const description =
     const scr = +(($('screen') as HTMLInputElement).value) || 25;
     const win = +(($('window') as HTMLInputElement).value) || 24;
     if (!fleet.length) { $('bar-status').textContent = 'Fleet is empty for this group. Try another fleet or check your connection.'; return; }
+    const fleetLabel = ($('fleet') as HTMLSelectElement).selectedOptions[0]?.text ?? '';
+    lastScreen = { thr, scr, win, fleetLabel, fleetCount: fleet.length };
+    $('export').setAttribute('hidden', ''); // hide stale export until the new results land
     $('bar-status').textContent = 'Screening… 0%';
     worker.postMessage({ type: 'screen', primaries: fleet, thresholdKm: thr, screenKm: scr, windowH: win });
+  });
+
+  // ---- CSV export of the current screening results -----------------------------
+  // The exported file carries its own provenance and the screening-not-Pc scope
+  // boundary, so the readings stay honest once they leave the console (CLAUDE §1/§2).
+  function csvCell(v: string | number): string {
+    const s = String(v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+  function buildCsv(): string {
+    const lines: string[] = [];
+    lines.push('# FAIRWAY conjunction screening export');
+    lines.push('# Screening only: geometric miss distance and time to closest approach, not probability of collision.');
+    lines.push(`# Exported: ${new Date().toISOString()}`);
+    if (provenance) {
+      lines.push(`# Data source: ${provenance.source}${provenance.synthetic ? ' (DEMO / synthetic data, not a real fetch)' : ''}`);
+      if (provenance.url) lines.push(`# Data request: ${provenance.url}`);
+      lines.push(`# Data retrieved: ${provenance.fetchedAt}`);
+    }
+    if (lastScreen) {
+      lines.push(`# Fleet: ${lastScreen.fleetLabel} (${lastScreen.fleetCount} primaries)`);
+      lines.push(`# Threshold: ${lastScreen.thr} km   Screen distance: ${lastScreen.scr} km   Window: ${lastScreen.win} h`);
+    }
+    lines.push(`# Events: ${events.length}`);
+    const cols = ['state', 'primary_name', 'primary_norad', 'secondary_name', 'secondary_norad', 'miss_km', 'tca_utc', 'tca_seconds_from_export', 'rel_vel_km_s', 'primary_epoch_age_days', 'secondary_epoch_age_days', 'decision'];
+    lines.push(cols.join(','));
+    for (const ev of events) {
+      const dec = decisions.get(key(ev));
+      const row: (string | number)[] = [
+        STATE_LABEL[ev.state],
+        ev.primaryName,
+        ev.primaryNorad,
+        ev.secondaryName,
+        ev.secondaryNorad,
+        ev.missKm.toFixed(3),
+        ev.tcaISO,
+        Math.round(secsTo(ev.tcaISO)),
+        isFinite(ev.relVelKmS) ? ev.relVelKmS.toFixed(3) : '',
+        ev.primaryEpochAgeDays.toFixed(2),
+        ev.secondaryEpochAgeDays.toFixed(2),
+        dec === 'ack' ? 'acknowledged' : dec === 'flag' ? 'flagged' : '',
+      ];
+      lines.push(row.map(csvCell).join(','));
+    }
+    return lines.join('\r\n') + '\r\n';
+  }
+  function slug(s: string): string {
+    return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'fleet';
+  }
+  $('export').addEventListener('click', () => {
+    if (!events.length) return;
+    const blob = new Blob([buildCsv()], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fairway-screening-${slug(lastScreen?.fleetLabel ?? '')}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
   async function resolveFleet() {
@@ -259,6 +326,7 @@ const description =
   (async () => {
     const cat = await loadCatalog();
     records = cat.records;
+    provenance = cat.provenance;
     $('src-badge').toggleAttribute('hidden', !cat.provenance.synthetic);
     worker.postMessage({ type: 'init', records });
     fleet = await loadFleet(cat, ($('fleet') as HTMLSelectElement).value);
@@ -286,6 +354,9 @@ const description =
   .run:hover { opacity: 0.92; }
   .bar__status { margin: 0 0 2px auto; font-size: var(--t-xs); color: var(--ink-muted); }
   .badge { font: 500 var(--t-xs)/1 var(--font-mono); letter-spacing: 0.08em; padding: 2px 6px; color: var(--advisory); border: var(--hairline-w) solid var(--advisory); border-radius: var(--radius-sm); margin-bottom: 2px; }
+  .export { font: 500 var(--t-xs)/1 var(--font-sans); color: var(--ink); background: var(--surface); border: var(--hairline-w) solid var(--hairline); border-radius: var(--radius-sm); padding: 7px 12px; cursor: pointer; margin-bottom: 2px; }
+  .export:hover { background: var(--surface-2); }
+  .export:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
   .grid { display: grid; grid-template-columns: 1fr 380px; flex: 1; min-height: 0; }
   .queue { overflow: auto; }
