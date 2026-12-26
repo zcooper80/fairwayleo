@@ -48,6 +48,7 @@ export class OrbitGlobe {
   private conflictLines?: THREE.LineSegments;
   private conflictIdx: number[] = [];
   private conflictPairs: [number, number][] = [];
+  private orbitLines: THREE.Line[] = [];
   private coastlines?: THREE.LineSegments;
   private landGeo?: GeoLand;
   private raycaster = new THREE.Raycaster();
@@ -308,6 +309,44 @@ export class OrbitGlobe {
     }
   }
 
+  /**
+   * Draw one orbit path per object in the ECI frame (not parented to the Earth,
+   * so the loop stays inertial while the globe turns underneath). Each `path` is a
+   * flat ECI-km array; `colors` are resolved CSS colour strings, one per path.
+   * Points that did not propagate (NaN) break the line cleanly.
+   */
+  setOrbits(paths: Float32Array[], colors: string[]) {
+    this.clearOrbits();
+    paths.forEach((path, k) => {
+      const pts: number[] = [];
+      for (let i = 0; i < path.length; i += 3) {
+        if (!isFinite(path[i])) continue;
+        pts.push(path[i] * KM, path[i + 1] * KM, path[i + 2] * KM);
+      }
+      if (pts.length < 6) return;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const m = new THREE.LineBasicMaterial({
+        color: new THREE.Color(colors[k] || this.tokens.inkMuted),
+        transparent: true,
+        opacity: 0.55,
+      });
+      const line = new THREE.Line(g, m);
+      line.frustumCulled = false;
+      this.scene.add(line);
+      this.orbitLines.push(line);
+    });
+  }
+
+  clearOrbits() {
+    for (const l of this.orbitLines) {
+      this.scene.remove(l);
+      l.geometry.dispose();
+      (l.material as THREE.Material).dispose();
+    }
+    this.orbitLines = [];
+  }
+
   private onPointerDown = (e: PointerEvent) => {
     if (!this.points) return;
     const rect = this.canvas.getBoundingClientRect();
@@ -352,7 +391,7 @@ export class OrbitGlobe {
     }
   }
 
-  private resize = () => {
+  resize = () => {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (w === 0 || h === 0) return;
     this.renderer.setSize(w, h, false);
@@ -370,6 +409,7 @@ export class OrbitGlobe {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.resize);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    this.clearOrbits();
     this.renderer.dispose();
   }
 }
