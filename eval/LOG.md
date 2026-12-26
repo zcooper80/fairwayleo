@@ -6,6 +6,31 @@ never as a pass.
 
 ---
 
+## 2026-12-26 — Sat (data-layer robustness: harden /api/gp)
+
+- Build: passes. Production deploy `dpl_52YqdvUqQMsS9MBCDb63jmvS4WvB` (commit
+  cf37d67, CSV export #7) **READY** and matching main — live site is current.
+- Live eval (`https://fairwayleo.com`): **65 PASS, 0 WARN, 0 FAIL — clean**
+  (flat vs the 12-25 entry, same harness). No FAILs to fix.
+- Visual check ran at 390px and 1280px, light and dark, all six routes (24
+  captures). Clean: real data (17,001 objects, retrieved 12-26), globe renders a
+  flagged approach, mobile hamburger works, scope lines present, DEMO caliper
+  labelled, no vertical rules or AI-design tropes, no console errors anywhere.
+- Shipped (Sat rotation = data-layer robustness): hardened the `/api/gp`
+  CelesTrak proxy (ADR-022). Shape-checks the upstream body before trusting a 200
+  (`isValidGpBody`) and bounds the fetch with a 12 s timeout. A bad-but-200
+  upstream (rate-limit text, "Invalid query", HTML) now returns a 502 that is
+  never edge-cached, instead of being cached for 6 h and degrading every visitor
+  to DEMO. Success contract unchanged (no API/embed break). Added one honest
+  methodology sentence about the DEMO fallback.
+- Tested: isValidGpBody across 12 cases (all pass), build passes, dev-server
+  smoke test returned 17 real station records and 400 on an unknown group, local
+  eval 64/0/0 clean, preview eval clean (see PR).
+- Not run: nothing material — build, live eval, visual check, unit test, and a
+  dev-server endpoint smoke test all ran.
+- Still watching: Node drift (harmless, runtime-rewrite step holds); the
+  pre-existing `node:zlib` check-only type error in gp.ts (build unaffected).
+
 ## 2026-12-25 — Fri (feature: console CSV export)
 
 - Build: passes. Production deploy `dpl_CLoc2U6agwxyX4M7NKKGDvkppmYY` (commit
