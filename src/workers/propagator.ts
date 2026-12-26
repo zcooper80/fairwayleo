@@ -214,11 +214,63 @@ function detail(a: number, b: number, windowH: number, tcaAnchor: number) {
   (self as unknown as Worker).postMessage({ type: 'detail', detail: out });
 }
 
+// ---- focus mode: live tracking of one selected pair (for the console globe) ---
+// Streams only the two objects' live ECI positions on a cadence, and computes
+// each one's orbit path once (one period, sampled). Reuses this worker's satrecs
+// so nothing is rebuilt. Positions are geometric SGP4 output, never a Pc.
+const FOCUS_TICK_MS = 500;
+let focusSet: number[] | null = null;
+let focusTimer: ReturnType<typeof setInterval> | null = null;
+
+function focusTick() {
+  if (!focusSet) return;
+  const jd = jdAt(Date.now());
+  const idxs = focusSet;
+  const buf = new Float32Array(idxs.length * 3);
+  for (let k = 0; k < idxs.length; k++) {
+    const s = stateVec(idxs[k], jd);
+    if (s) { buf[k * 3] = s.p.x; buf[k * 3 + 1] = s.p.y; buf[k * 3 + 2] = s.p.z; }
+    else { buf[k * 3] = NaN; buf[k * 3 + 1] = NaN; buf[k * 3 + 2] = NaN; }
+  }
+  const gmst = Sgp4.gstime(jd.jd + jd.jdFrac) as unknown as number;
+  (self as unknown as Worker).postMessage({ type: 'focus-pos', gmst, buffer: buf.buffer, n: idxs.length }, [buf.buffer]);
+}
+
+function startFocus(indices: number[], periodsSec: number[]) {
+  focusSet = indices.slice(0, 4);
+  const nowMs = Date.now();
+  const STEPS = 160;
+  const paths: ArrayBuffer[] = [];
+  focusSet.forEach((idx, k) => {
+    const period = Math.max(60, periodsSec[k] || 5400); // guard; ~90 min default
+    const path = new Float32Array((STEPS + 1) * 3);
+    for (let s = 0; s <= STEPS; s++) {
+      const t = (s / STEPS) * period;
+      const sv = stateVec(idx, jdAt(nowMs + t * 1000));
+      if (sv) { path[s * 3] = sv.p.x; path[s * 3 + 1] = sv.p.y; path[s * 3 + 2] = sv.p.z; }
+      else { path[s * 3] = NaN; path[s * 3 + 1] = NaN; path[s * 3 + 2] = NaN; }
+    }
+    paths.push(path.buffer);
+  });
+  (self as unknown as Worker).postMessage({ type: 'orbits', paths, n: focusSet.length }, paths);
+  if (focusTimer) clearInterval(focusTimer);
+  focusTick();
+  focusTimer = setInterval(focusTick, FOCUS_TICK_MS);
+}
+
+function stopFocus() {
+  if (focusTimer) clearInterval(focusTimer);
+  focusTimer = null;
+  focusSet = null;
+}
+
 self.onmessage = (e: MessageEvent) => {
   const msg = e.data as
     | { type: 'init'; records: OmmRecord[] }
     | { type: 'screen'; primaries: number[]; thresholdKm: number; screenKm: number; windowH: number }
-    | { type: 'detail'; a: number; b: number; windowH: number; tcaSeconds: number };
+    | { type: 'detail'; a: number; b: number; windowH: number; tcaSeconds: number }
+    | { type: 'focus'; indices: number[]; periodsSec: number[] }
+    | { type: 'focusStop' };
 
   if (msg.type === 'init') {
     names = msg.records.map((r) => r.OBJECT_NAME);
@@ -240,5 +292,9 @@ self.onmessage = (e: MessageEvent) => {
     screen(msg.primaries, msg.thresholdKm, msg.screenKm, msg.windowH);
   } else if (msg.type === 'detail') {
     detail(msg.a, msg.b, msg.windowH, msg.tcaSeconds);
+  } else if (msg.type === 'focus') {
+    startFocus(msg.indices, msg.periodsSec);
+  } else if (msg.type === 'focusStop') {
+    stopFocus();
   }
 };

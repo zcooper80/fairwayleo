@@ -59,12 +59,28 @@ const description =
       </div>
 
       <!-- decision detail -->
-      <aside class="detail" id="detail" aria-label="Event detail" aria-live="polite">
+      <aside class="detail" id="detail" aria-label="Event detail">
         <div class="detail__empty" id="detail-empty">
           <p class="muted">Select an event from the queue to see its geometry and decide.</p>
           <p class="scope">Screening only. Geometric miss distance and time to closest approach, not probability of collision.</p>
         </div>
-        <div class="detail__body" id="detail-body" hidden></div>
+
+        <!-- Live tracking view: the selected object and its close-pass partner on
+             the globe, with both orbit paths. Created on first selection. -->
+        <figure class="track" id="track-view" hidden>
+          <canvas id="track-globe" class="track__canvas" role="img"
+            aria-label="Live 3D view of the selected object and its close-approach partner over Earth, with both orbit paths, propagated from public elements."></canvas>
+          <figcaption class="track__cap">
+            <span class="track__legend" aria-hidden="true">
+              <span class="track__key"><i class="track__dot track__dot--pri"></i>Selected</span>
+              <span class="track__key"><i class="track__dot track__dot--sec"></i>Close pass</span>
+              <span class="track__key"><i class="track__dot track__dot--link"></i>Separation</span>
+            </span>
+            <span class="track__note">Live positions and orbit paths, propagated from public elements. Geometry only, not probability of collision. Drag to rotate.</span>
+          </figcaption>
+        </figure>
+
+        <div class="detail__body" id="detail-body" aria-live="polite" hidden></div>
       </aside>
     </div>
   </section>
@@ -111,8 +127,89 @@ const description =
       else { selected = -1; showEmptyDetail(); }
     } else if (m.type === 'detail') {
       renderDetail(m.detail as ApproachDetail);
+    } else if (m.type === 'orbits') {
+      const paths = (m.paths as ArrayBuffer[]).map((b) => new Float32Array(b));
+      lastOrbitPaths = paths;
+      if (miniGlobe && currentFocus) miniGlobe.setOrbits(paths, orbitColors(currentFocus));
+    } else if (m.type === 'focus-pos') {
+      if (miniGlobe) miniGlobe.updatePositions(new Float32Array(m.buffer), m.gmst);
     }
   };
+
+  // ---- live tracking globe in the detail panel --------------------------------
+  // Clicking a row opens a focused globe: the selected object and its close-pass
+  // partner, tracked live, with both orbit paths. three.js and the land outline
+  // load on first selection so the console's first paint stays light (CLAUDE §5).
+  type MiniGlobe = import('../lib/globe').OrbitGlobe;
+  let miniGlobe: MiniGlobe | null = null;
+  let globeLoading: Promise<void> | null = null;
+  let currentFocus: ConjunctionEvent | null = null;
+  let lastOrbitPaths: Float32Array[] = [];
+
+  const cssVar = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888888';
+  const STATE_VAR: Record<RiskState, string> = { nominal: '--nominal', advisory: '--advisory', warning: '--warning', critical: '--critical' };
+  // primary trajectory stays neutral; the close-pass partner carries the risk colour.
+  function orbitColors(ev: ConjunctionEvent): string[] { return [cssVar('--ink-muted'), cssVar(STATE_VAR[ev.state])]; }
+  function roleOf(r: OmmRecord): 'payload' | 'rocket-body' | 'debris' | 'unknown' {
+    const n = (r.OBJECT_NAME || '').toUpperCase();
+    return n.includes('DEB') || n.includes('FRAG') ? 'debris' : n.includes('R/B') || n.includes('ROCKET') ? 'rocket-body' : 'payload';
+  }
+
+  async function ensureGlobe(): Promise<void> {
+    if (miniGlobe) return;
+    if (!globeLoading) {
+      globeLoading = (async () => {
+        const [{ OrbitGlobe }, { feature }, topo] = await Promise.all([
+          import('../lib/globe'),
+          import('topojson-client'),
+          import('world-atlas/land-110m.json'),
+        ]);
+        const canvas = $('track-globe') as HTMLCanvasElement;
+        const g = new OrbitGlobe(canvas, {});
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const t = (topo as any).default ?? topo;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        g.addLand(feature(t, t.objects.land) as any);
+        new ResizeObserver(() => g.resize()).observe(canvas);
+        const mo = new MutationObserver(() => { g.refreshTheme(); repaintFocus(); });
+        mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        miniGlobe = g;
+      })();
+    }
+    await globeLoading;
+  }
+
+  // repaint the current focus colours (after a light/dark switch)
+  function repaintFocus() {
+    if (!miniGlobe || !currentFocus) return;
+    miniGlobe.setApproaches([{ primaryIndex: 0, secondaryIndex: 1, state: currentFocus.state }]);
+    if (lastOrbitPaths.length) miniGlobe.setOrbits(lastOrbitPaths, orbitColors(currentFocus));
+  }
+
+  async function focusOn(ev: ConjunctionEvent) {
+    $('track-view').removeAttribute('hidden');
+    await ensureGlobe();
+    // selection may have changed while three.js loaded
+    if (events[selected] !== ev || !miniGlobe) return;
+    currentFocus = ev;
+    lastOrbitPaths = [];
+    // bind the legend's close-pass + separation swatches to the live risk colour
+    $('track-view').style.setProperty('--track-state', cssVar(STATE_VAR[ev.state]));
+    const pa = records[ev.primaryIndex], pb = records[ev.secondaryIndex];
+    miniGlobe.setCatalog([roleOf(pa), roleOf(pb)]);
+    miniGlobe.setTracked([0, 1]);
+    miniGlobe.setApproaches([{ primaryIndex: 0, secondaryIndex: 1, state: ev.state }]);
+    miniGlobe.resize();
+    const periodsSec = [86400 / (pa.MEAN_MOTION || 16), 86400 / (pb.MEAN_MOTION || 16)];
+    worker.postMessage({ type: 'focus', indices: [ev.primaryIndex, ev.secondaryIndex], periodsSec });
+  }
+
+  function stopFocus() {
+    currentFocus = null;
+    worker.postMessage({ type: 'focusStop' });
+    $('track-view').setAttribute('hidden', '');
+    if (miniGlobe) miniGlobe.clearOrbits();
+  }
 
   function sortEvents() {
     const order: RiskState[] = ['critical', 'warning', 'advisory', 'nominal'];
@@ -167,11 +264,13 @@ const description =
     if (!ev) return;
     const w = +(($('window') as HTMLInputElement).value) || 24;
     worker.postMessage({ type: 'detail', a: ev.primaryIndex, b: ev.secondaryIndex, windowH: w, tcaSeconds: ev.tcaSeconds });
+    focusOn(ev);
   }
 
   function showEmptyDetail() {
     $('detail-empty').removeAttribute('hidden');
     $('detail-body').setAttribute('hidden', '');
+    stopFocus();
   }
 
   function renderDetail(d: ApproachDetail) {
@@ -332,6 +431,12 @@ const description =
     fleet = await loadFleet(cat, ($('fleet') as HTMLSelectElement).value);
     $('bar-status').textContent = `${records.length} objects from ${cat.provenance.source}. ${fleet.length} in fleet. Set parameters and Screen.`;
   })();
+
+  window.addEventListener('beforeunload', () => {
+    worker.postMessage({ type: 'focusStop' });
+    if (miniGlobe) miniGlobe.dispose();
+    worker.terminate();
+  });
 </script>
 
 <style>
@@ -358,10 +463,14 @@ const description =
   .export:hover { background: var(--surface-2); }
   .export:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
+  .con, .grid, .queue { min-width: 0; }
   .grid { display: grid; grid-template-columns: 1fr 380px; flex: 1; min-height: 0; }
-  .queue { overflow: auto; }
+  /* The queue scrolls on both axes inside its own box: the table never widens
+     the page (no lateral drift), it side-scrolls here on a narrow screen. */
+  .queue { overflow: auto; -webkit-overflow-scrolling: touch; }
 
-  .qtable { width: 100%; border-collapse: collapse; font-size: var(--t--1); }
+  /* min-width keeps the six columns legible; below it the queue side-scrolls. */
+  .qtable { width: 100%; min-width: 34rem; border-collapse: collapse; font-size: var(--t--1); }
   .qtable thead th { position: sticky; top: 0; background: var(--surface); border-bottom: var(--hairline-w) solid var(--hairline); text-align: left; padding: var(--s-2) var(--s-3); font-size: var(--t-xs); color: var(--ink-muted); font-weight: 500; }
   .qtable th.num { text-align: right; }
   .qtable thead button { background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
@@ -389,6 +498,23 @@ const description =
   .detail__empty { display: flex; flex-direction: column; gap: var(--s-4); }
   .muted { color: var(--ink-muted); }
   .scope { font-size: var(--t-xs); color: var(--ink-muted); }
+
+  /* live tracking globe */
+  .track { margin: 0 0 var(--s-5); }
+  .track__canvas {
+    width: 100%; height: 260px; display: block;
+    background: var(--base); border-radius: var(--radius-sm);
+    cursor: grab; touch-action: none;
+  }
+  .track__canvas:active { cursor: grabbing; }
+  .track__cap { margin-top: var(--s-3); font-size: var(--t-xs); color: var(--ink-muted); }
+  .track__legend { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-bottom: var(--s-2); }
+  .track__key { display: inline-flex; align-items: center; gap: 5px; }
+  .track__dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .track__dot--pri { background: var(--ink); }
+  .track__dot--sec { background: var(--track-state, var(--nominal)); }
+  .track__dot--link { width: 14px; height: 2px; border-radius: 0; background: var(--track-state, var(--nominal)); }
+  .track__note { display: block; }
 
   .detail__body.is-nominal { --state: var(--nominal); } .detail__body.is-advisory { --state: var(--advisory); }
   .detail__body.is-warning { --state: var(--warning); } .detail__body.is-critical { --state: var(--critical); }
