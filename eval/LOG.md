@@ -6,6 +6,32 @@ never as a pass.
 
 ---
 
+## 2026-12-27 — Sun (error-checking: house-voice copy checks)
+
+- Build: passes (runtime-rewrite emits nodejs22.x). Production deploy
+  `dpl_5k7i9WLD8cEMhfwf9iVPF61U468v` (commit 837a076, #9) **READY** on the live
+  HEAD. Live site updating normally.
+- Live eval (old checks, `https://fairwayleo.com`): **65 PASS, 0 WARN, 0 FAIL**
+  before today's change.
+- Visual check: live run **NOT RUN** — Vercel's security checkpoint (Code 21)
+  challenges the proxied/datacenter headless browser, so it serves the challenge
+  page, not the site. Ran a local check instead (astro dev, 17,004 real objects):
+  all six routes clean at 390 and 1280, light and dark; caliper, mobile
+  hamburger, scope line all good; no vertical rules; no overflow.
+- Shipped (Sun rotation = extend the harness): two §3 house-voice checks,
+  `voice-no-emdash` (fails on an em dash / horizontal bar in visible copy, title,
+  or description) and `voice-no-banned-phrase` (the §3 banned phrasings), over a
+  tag/script/style/SVG-stripped view with `&mdash;` decoded. ADR-023.
+- The new check caught **4 real FAILs** on first run (all three page titles, the
+  methodology + widget caliper labels, the OG image alt, the glossary definition,
+  the five map placeholder cells all used em dashes). All fixed at root (titles +
+  widget title → middle dot, OG alt → comma, glossary + caliper labels →
+  parentheses). Local eval after the fix: **76/0/0 clean.**
+- Not run: the live visual check (reason above). Everything else ran.
+- Still watching: PR #8 (12-26 Saturday /api/gp hardening) is open and now
+  conflicts with main — left for Zane (not opened by this run). Node drift
+  harmless (runtime-rewrite holds).
+
 ## 2026-12-25 — Fri (feature: console CSV export)
 
 - Build: passes. Production deploy `dpl_CLoc2U6agwxyX4M7NKKGDvkppmYY` (commit

@@ -15,6 +15,7 @@
 // What it enforces maps 1:1 to CLAUDE.md:
 //   §2 no-fabrication  -> DEMO-label integrity, data-endpoint reality
 //   §1 scope boundary  -> "screening not Pc" language present on every risk surface
+//   §3 house voice     -> no em dashes in copy (parentheses instead), no banned phrases
 //   §5 SEO             -> title/description/h1/canonical/OG/structured-data/sitemap/robots
 //   §4 accessibility   -> lang, skip-link, img alt, reduced-motion, theme toggle, color-not-alone hints
 
@@ -97,6 +98,31 @@ const metaContent = (html, name, attr = 'name') => {
 const hasLink = (html, rel) =>
   new RegExp(`<link[^>]*rel=["']${rel}["']`, 'i').test(html);
 
+// ---- house-voice copy helpers (§3) ------------------------------------------
+// The visible prose of a page, with scripts, styles, and markup stripped and the
+// few entities that can hide a banned glyph decoded. SVG/JS strings never reach
+// the reader as copy, so they are not scanned (avoids false positives from, e.g.,
+// a minified chunk or a path command).
+function visibleText(html) {
+  return html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&mdash;|&#8212;|&#x2014;/gi, '\u2014')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&');
+}
+// Phrases CLAUDE.md §3 bans outright. Kept to exact, unambiguous strings so the
+// check never fights a legitimate sentence. En dashes (number ranges) are fine;
+// only the em dash (U+2014) / horizontal bar (U+2015) are banned as copy.
+const BANNED_PHRASES = [
+  'at the intersection of',
+  'ship the work',
+  "let's build the future",
+  'build the future',
+];
+
 // ---- per-route checks --------------------------------------------------------
 async function checkRoute(path) {
   const r = await get(path);
@@ -165,6 +191,21 @@ async function checkRoute(path) {
   if (looksSample && !hasDemoTag)
     FAIL('demo-label', path, 'placeholder values present without a visible DEMO label (CLAUDE.md §2)');
   else if (looksSample) PASS('demo-label', path, 'placeholder values carry a DEMO label');
+
+  // §3 house voice: no em dashes in copy (parentheses instead), and no banned
+  // phrasings. Scanned over visible prose plus the title + meta description,
+  // which are copy the reader sees in a tab and a search result.
+  const copy = `${visibleText(html)} ${title} ${desc}`;
+  const dashHit = /[\u2014\u2015]/.test(copy);
+  if (!dashHit) PASS('voice-no-emdash', path, 'no em dashes in copy');
+  else {
+    const near = (copy.match(/.{0,24}[\u2014\u2015].{0,24}/) || [])[0] || '';
+    FAIL('voice-no-emdash', path, `em dash in copy (use parentheses, CLAUDE.md §3): "…${near.trim()}…"`);
+  }
+  const lower = copy.toLowerCase();
+  const banned = BANNED_PHRASES.filter((p) => lower.includes(p));
+  if (banned.length === 0) PASS('voice-no-banned-phrase', path, 'no banned house-voice phrasing');
+  else FAIL('voice-no-banned-phrase', path, `banned phrasing (CLAUDE.md §3): ${banned.join(', ')}`);
 
   return { path, title };
 }
