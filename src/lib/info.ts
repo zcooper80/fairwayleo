@@ -14,7 +14,7 @@ export const GLOSSARY: Record<string, { term: string; def: string }> = {
   fleet: { term: 'Fleet', def: 'Your own objects (the primaries), screened against the full public catalog.' },
   caliper: { term: 'Clearance Caliper', def: 'The gauge at the top: two jaws close on the predicted miss distance against the fixed threshold line. Jaws shut means the clearance is gone.' },
   epochage: { term: 'Element age', def: 'How old an object’s orbital data is. Older elements mean a more uncertain prediction; very stale data is flagged.' },
-  state: { term: 'Risk state', def: 'Nominal, advisory, warning, or critical — from the ratio of miss distance to your threshold. Shown by colour, icon, label, and position together.' },
+  state: { term: 'Risk state', def: 'Nominal, advisory, warning, or critical (from the ratio of miss distance to your threshold). Shown by colour, icon, label, and position together.' },
   pc: { term: 'Probability of collision (Pc)', def: 'A rigorous collision probability. FAIRWAY does NOT compute it: it needs each object’s covariance (position uncertainty), which the public catalog does not publish. We screen on geometry instead.' },
   omm: { term: 'OMM / GP data', def: 'The modern orbit-data format (Orbit Mean-elements Message) FAIRWAY ingests instead of legacy TLE text, so it survives the 2026 move to 6-digit catalog numbers.' },
 };
