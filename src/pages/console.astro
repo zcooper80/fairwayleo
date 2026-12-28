@@ -321,7 +321,18 @@ const description =
     worker.postMessage({ type: 'detail', a: ev.primaryIndex, b: ev.secondaryIndex, windowH: +(($('window') as HTMLInputElement).value) || 24, tcaSeconds: ev.tcaSeconds });
   }
 
-  // header sort
+  // header sort. The active column carries a direction caret and aria-sort, so
+  // both sighted and screen-reader users can see which column orders the queue.
+  function updateSortIndicators() {
+    document.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((btn) => {
+      const active = btn.dataset.sort === sortKey;
+      const th = btn.closest('th');
+      if (th) th.setAttribute('aria-sort', active ? (sortDir === 1 ? 'ascending' : 'descending') : 'none');
+      btn.classList.toggle('is-sorted', active);
+      btn.classList.toggle('is-asc', active && sortDir === 1);
+      btn.classList.toggle('is-desc', active && sortDir === -1);
+    });
+  }
   document.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const k = btn.dataset.sort as keyof ConjunctionEvent;
@@ -330,8 +341,10 @@ const description =
       sortEvents();
       selected = selKey ? events.findIndex((e) => key(e) === selKey) : -1;
       renderRows();
+      updateSortIndicators();
     });
   });
+  updateSortIndicators(); // reflect the default sort (miss distance, ascending)
 
   // live TCA tick
   setInterval(() => {
@@ -473,8 +486,16 @@ const description =
   .qtable { width: 100%; min-width: 34rem; border-collapse: collapse; font-size: var(--t--1); }
   .qtable thead th { position: sticky; top: 0; background: var(--surface); border-bottom: var(--hairline-w) solid var(--hairline); text-align: left; padding: var(--s-2) var(--s-3); font-size: var(--t-xs); color: var(--ink-muted); font-weight: 500; }
   .qtable th.num { text-align: right; }
-  .qtable thead button { background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+  .qtable thead button { position: relative; background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0 13px 0 0; }
   .qtable thead button:hover { color: var(--ink); }
+  .qtable thead button.is-sorted { color: var(--ink); font-weight: 600; }
+  /* direction caret on the active sort column (CSS triangle, no decorative glyph) */
+  .qtable thead button.is-sorted::after {
+    content: ''; position: absolute; right: 0; top: 50%; margin-top: -2px;
+    width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent;
+  }
+  .qtable thead button.is-asc::after { border-bottom: 5px solid currentColor; }
+  .qtable thead button.is-desc::after { border-top: 5px solid currentColor; }
   .qtable td { padding: var(--s-2) var(--s-3); border-bottom: var(--hairline-w) solid var(--hairline); vertical-align: top; }
   .qtable td.num { text-align: right; }
   .qtable .empty td { color: var(--ink-muted); padding: var(--s-5); text-align: center; }
