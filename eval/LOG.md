@@ -6,6 +6,33 @@ never as a pass.
 
 ---
 
+## 2026-12-28 — Mon (UI/UX polish: console sort indicators)
+
+- Build: passes (runtime-rewrite emits nodejs22.x). Latest production deploy
+  `dpl_84ZXMWVsT5dvfdMXUeB92FHog7z3` (commit 7f75f9c, #10) **READY** on the live
+  HEAD. Live site updating normally.
+- Live eval (`https://fairwayleo.com`): **77 PASS, 0 WARN, 0 FAIL — clean**
+  (vs 76 on the Sunday local run; the live run adds the data-endpoint check). No
+  FAILs to fix.
+- Visual check RAN at 390 and 1280, light and dark, all six routes. The Vercel
+  security checkpoint did not challenge the headless browser this run, so the
+  live site was captured directly: home caliper, console (17,002 real objects),
+  map globe (17,002 objects, provenance + legend), methodology, about, donate all
+  clean. Mobile hamburger, scope line, DEMO labels present; no vertical rules, no
+  AI-design tropes, no overflow.
+- Shipped (Mon rotation = UI/UX polish): sort-direction indicator on the console
+  queue headers (ADR-024). Active sort column is emphasised (bold, full-ink) with
+  a CSS border-triangle caret (up=ascending, down=descending); every sortable
+  `<th>` now carries `aria-sort`, updated per click and initialised to the default
+  (miss distance, ascending). Console-only, no data/API/screening change, no glyph
+  or rule line. Browser-tested on live data (17,002 objects, 19 events): caret
+  renders, aria-sort cycles State/Miss/TCA/Rel correctly, 0 page errors. Local
+  eval after the change: **76/0/0 clean.**
+- Not run: nothing — build, live eval, and the live visual check all ran.
+- Still watching: PR #8 (12-26 Saturday /api/gp hardening) is open and conflicts
+  with main — left for Zane (not opened by this run). Node drift harmless
+  (runtime-rewrite holds).
+
 ## 2026-12-27 — Sun (error-checking: house-voice copy checks)
 
 - Build: passes (runtime-rewrite emits nodejs22.x). Production deploy
