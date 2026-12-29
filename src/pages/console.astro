@@ -12,6 +12,11 @@ const description =
 <Base title={title} description={description} path="/console">
   <section class="con">
     <h1 class="visually-hidden">Conjunction console</h1>
+    <!-- Assertive channel for the one state that must break through: a critical
+         close approach is at or below the active threshold (CLAUDE §7, the alert
+         layer cannot be suppressed). The polite bar status carries the full
+         summary; this interrupts only when a screen surfaces criticals. -->
+    <p class="visually-hidden" id="crit-alert" role="alert" aria-live="assertive"></p>
     <!-- control bar -->
     <form class="bar" id="controls" aria-label="Screening controls">
       <label class="field">
@@ -118,8 +123,10 @@ const description =
       $('bar-status').textContent = `Screening… ${m.pct}%`;
     } else if (m.type === 'events') {
       events = m.events as ConjunctionEvent[];
-      const crit = events.filter((x) => x.state === 'critical').length;
+      const crits = events.filter((x) => x.state === 'critical');
+      const crit = crits.length;
       $('bar-status').textContent = `${events.length} event(s) under screening across ${fleet.length} primaries (${m.screenedPairs} pairs checked)${crit ? `, ${crit} critical` : ''}.`;
+      announceCriticals(crits);
       sortEvents();
       renderRows();
       $('export').toggleAttribute('hidden', events.length === 0);
@@ -209,6 +216,21 @@ const description =
     worker.postMessage({ type: 'focusStop' });
     $('track-view').setAttribute('hidden', '');
     if (miniGlobe) miniGlobe.clearOrbits();
+  }
+
+  // Assertive announcement for criticals. role="alert" speaks only on a content
+  // change, so clear then set (after a tick) to re-announce even when two screens
+  // return the same text. No criticals clears the channel so a stale alert never
+  // lingers. House voice: short, declarative, parentheses not dashes.
+  function announceCriticals(crits: ConjunctionEvent[]) {
+    const el = $('crit-alert');
+    el.textContent = '';
+    if (!crits.length) return;
+    const top = crits.reduce((a, b) => (a.missKm <= b.missKm ? a : b));
+    const thr = lastScreen?.thr ?? (+(($('threshold') as HTMLInputElement).value) || 5);
+    const n = crits.length;
+    const msg = `${n} critical close approach${n > 1 ? 'es' : ''} at or below the ${thr} km threshold. Closest: ${top.primaryName} versus ${top.secondaryName}, miss ${fmtKm(top.missKm)} km.`;
+    window.setTimeout(() => { el.textContent = msg; }, 60);
   }
 
   function sortEvents() {
@@ -364,6 +386,7 @@ const description =
     const fleetLabel = ($('fleet') as HTMLSelectElement).selectedOptions[0]?.text ?? '';
     lastScreen = { thr, scr, win, fleetLabel, fleetCount: fleet.length };
     $('export').setAttribute('hidden', ''); // hide stale export until the new results land
+    $('crit-alert').textContent = ''; // drop any prior critical alert while this screen runs
     $('bar-status').textContent = 'Screening… 0%';
     worker.postMessage({ type: 'screen', primaries: fleet, thresholdKm: thr, screenKm: scr, windowH: win });
   });

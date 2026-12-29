@@ -6,6 +6,38 @@ never as a pass.
 
 ---
 
+## 2026-12-29 — Tue (accessibility depth: assertive critical alert)
+
+- Build: passes (runtime-rewrite emits nodejs22.x). Latest production deploy
+  `dpl_74p16pQJ1VKG4YsfFWvaewb2HA3h` (commit 29bb5eb, #11) **READY** on the live
+  HEAD. Live site updating normally.
+- Live eval (`https://fairwayleo.com`): **77 PASS, 0 WARN, 0 FAIL — clean**
+  (unchanged from 12-28). No FAILs to fix.
+- Visual check RAN at 390 and 1280, light and dark, all six routes. The live site
+  was challenged by the Vercel security checkpoint again (headless/datacenter
+  browser), so the check ran on a local `astro dev` serve on real data (17,019
+  objects): home hero + caliper, console (scope line, sort caret, mobile
+  hamburger + side-scroll), map globe (17,019 objects, provenance + legend),
+  methodology, about, donate all clean. No vertical rules, no AI-design tropes,
+  no overflow, no page errors.
+- Shipped (Tue rotation = accessibility depth): assertive critical-alert live
+  region on the console (ADR-025). A visually-hidden `role="alert"` +
+  `aria-live="assertive"` region interrupts only when a screen surfaces critical
+  events (miss at or below the active threshold, CLAUDE §7), naming the count and
+  the closest pair; the polite bar status keeps the full summary. Clears then
+  re-sets so repeat results re-announce; clears on no-criticals and on a new
+  screen. Closes the Phase 3 "assertive escalation for new criticals" open item.
+  Console-only, no data/API/screening change, nothing visual changed.
+- Tested on live CelesTrak data (17,019 objects, 17-primary fleet): at 20 km
+  threshold the region announced "27 critical close approaches ... Closest: ISS
+  (ZARYA) versus JACKAL X-1L-002, miss 11.5 km." matching 27 critical rows; at
+  1 km threshold (0 criticals) the channel cleared; 0 page errors. Local eval
+  after the change: **76/0/0 clean.**
+- Not run: nothing — build, live eval, and the (local) visual check all ran.
+- Still watching: PR #8 (12-26 Saturday /api/gp hardening) is open and conflicts
+  with main — left for Zane (not opened by this run). Node drift harmless
+  (runtime-rewrite holds).
+
 ## 2026-12-28 — Mon (UI/UX polish: console sort indicators)
 
 - Build: passes (runtime-rewrite emits nodejs22.x). Latest production deploy
