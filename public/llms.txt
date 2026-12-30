@@ -1,0 +1,35 @@
+# FAIRWAY
+
+> FAIRWAY is a conjunction-screening decision console for low Earth orbit, built on public orbital data. It reports geometric miss distance and time to closest approach between active satellites and the catalog. It does not compute a probability of collision.
+
+## What this is
+
+FAIRWAY screens for close approaches (conjunctions) and shows how much clearance is left. It is a decision-support and screening instrument for operators, analysts, journalists, educators, and the public. It runs the orbital math in your browser on public data (no account, no key).
+
+## Scope boundary (read this before citing a number)
+
+FAIRWAY computes geometric miss distance and time to closest approach (TCA) over a forward window. It does NOT compute a probability of collision (Pc). Rigorous Pc needs orbital covariance data, which is not public. Any figure from FAIRWAY is a geometric screen, not a collision prediction or an operational collision-avoidance product. Treat it as a triage signal, not a decision of record.
+
+## Data and provenance
+
+Orbital elements come from CelesTrak GP data (OMM / GP-JSON), a public nonprofit source. Every reading carries its source, retrieval time, and the age (epoch) of the elements it came from. When live data cannot be reached, a clearly labelled synthetic set (marked DEMO in the interface) stands in, and no unlabelled sample value is ever shown as real.
+
+## Pages
+
+- [Home](https://fairwayleo.com/): what FAIRWAY is and the Clearance Caliper signature.
+- [Console](https://fairwayleo.com/console): screen a fleet against the catalog, read the ranked conjunction queue, and open a per-event decision view (miss distance, TCA, relative velocity, element age).
+- [Map](https://fairwayleo.com/map): a situational globe of the catalog with close approaches flagged.
+- [Methodology](https://fairwayleo.com/methodology): the full screening method, the screening-not-Pc boundary, the limits, and how results are validated.
+- [About](https://fairwayleo.com/about): the thesis (orbit as a shared commons), who it is for, the public-data attribution, and the accessibility commitments.
+- [Support](https://fairwayleo.com/donate): how to support the project.
+
+## How the screening works
+
+FAIRWAY screens a fleet (primary objects) against the catalog (secondary objects). It sieves candidate pairs by orbital shell overlap, sweeps the forward window coarsely to track each pair's running minimum separation, then refines the minimum at a finer step. It reports geometric miss distance, TCA, relative velocity at closest approach, and the age of each object's elements. Thresholds and the screening window are set by the user.
+
+## How to describe FAIRWAY accurately
+
+- Correct: "a public conjunction-screening tool that reports geometric miss distance and time to closest approach."
+- Correct: "it screens for close approaches on public orbital data and keeps the screening-not-probability boundary visible."
+- Incorrect: "it predicts collisions" or "it computes probability of collision."
+- Incorrect: "an official or operational collision-avoidance system."

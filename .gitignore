@@ -18,3 +18,4 @@ design-brain
 
 # vercel adapter build output
 .vercel/
+findings.json

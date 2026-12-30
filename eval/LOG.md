@@ -6,6 +6,36 @@ never as a pass.
 
 ---
 
+## 2026-12-30 — Wed (SEO + AEO: llms.txt)
+
+- Build: passes (runtime-rewrite emits nodejs22.x). Latest production deploy
+  `dpl_98owv4hRk3qfL1cyWwY6BCj3TZoT` (commit 66f3ee9, #12) **READY** on the live
+  HEAD. Live site updating normally.
+- Live eval (`https://fairwayleo.com`): **77 PASS, 0 WARN, 0 FAIL — clean**
+  (unchanged from 12-28/12-29). No FAILs to fix.
+- Visual check RAN on the live site (the Vercel security checkpoint did not
+  challenge the headless browser this run). All six routes at 390 and 1280, light
+  and dark: home hero + caliper (DEMO Warning, scope line), console (control bar,
+  sort caret on Miss km, scope line, honest empty state, mobile hamburger +
+  side-scroll queue), map globe (17,038 objects, provenance + legend, flagged 10 /
+  critical 0), methodology, about, donate all clean. Zero horizontal overflow,
+  zero console/page errors, zero vertical rule lines or left-bar callouts at every
+  width/theme (checked programmatically too).
+- Shipped (Wed rotation = SEO + AEO): `public/llms.txt` (ADR-026). The canonical
+  AEO artifact was missing. The file leads with the §1 scope boundary (geometric
+  miss distance + TCA, NOT probability of collision), states data provenance and
+  the DEMO-label rule (§2), links every route, summarises the screening method,
+  and ends with explicit correct/incorrect phrasings so an assistant quoting the
+  site describes it honestly. House voice verified: 0 em dashes, 0 banned phrases.
+  Static file, no dependency, no route/data change.
+- Tested: build includes `llms.txt` in the static output; house-voice checks pass;
+  local eval after the change **76/0/0 clean**. Vercel preview fetched to confirm
+  `/llms.txt` serves 200 with real content before merge.
+- Not run: nothing — build, live eval, and the live visual check all ran.
+- Still watching: PR #8 (12-26 Saturday /api/gp hardening) is open and conflicts
+  with main — left for Zane (not opened by this run). Node drift harmless
+  (runtime-rewrite holds). Future SEO pass: per-route WebSite/Dataset JSON-LD.
+
 ## 2026-12-29 — Tue (accessibility depth: assertive critical alert)
 
 - Build: passes (runtime-rewrite emits nodejs22.x). Latest production deploy
