@@ -36,7 +36,7 @@ Legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked (s
 ## Phase 4 — Public utility + SEO (Day 9–11)
 - [x] Static routes: home (thesis hero), methodology (full screening method + scope honesty + limits + validation), about (thesis, who it's for, public-data attribution, honesty, accessibility, how it runs). Real credibility content for a NASA/JPL/SpaceX reviewer, house voice, 0 em dashes, with the "?" glossary inline. Per-route meta + WebApplication JSON-LD via Base.
 - [ ] Shareable conjunction page (server-rendered HTML, OG image per view).
-- [ ] Structured data, sitemap, robots, canonicals, per-route meta.
+- [~] Structured data, sitemap, robots, canonicals, per-route meta. Sitemap, robots, canonicals, per-route meta, and a site-wide WebApplication JSON-LD all ship. `public/llms.txt` added for AI answer engines (ADR-026, scope boundary + provenance first). Still to do: per-route WebSite/Dataset JSON-LD.
 - [~] Optional public-data tools: console results now export to a provenance-carrying CSV (ADR-021). Still to do: lookup by object name/designator; "what's passing close this week" digest. Honest, cited, no fabrication.
 - [ ] Lighthouse SEO + a11y both ≥ 95 (gate).
 
