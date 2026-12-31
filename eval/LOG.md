@@ -6,6 +6,40 @@ never as a pass.
 
 ---
 
+## 2026-12-31 — Thu (performance + code cleanup: Latin-only font subsets)
+
+- Build: passes (runtime-rewrite emits nodejs22.x). Latest production deploy
+  `dpl_9nqcU8TyLaxFykmovdJvugjvF9yk` (commit 39712d5, #13) **READY** on the live
+  HEAD. Live site updating normally.
+- Live eval (`https://fairwayleo.com`): **77 PASS, 0 WARN, 0 FAIL — clean**
+  (unchanged from 12-30). No FAILs to fix.
+- Visual check RAN. Live served all six routes at 390 (200, no overflow); the
+  Vercel security checkpoint challenged the 1280 pass (datacenter IP), so desktop
+  widths were captured on a local `astro dev` run on real data (17,026 objects).
+  All six routes at 390 and 1280, light and dark: home hero + caliper (DEMO
+  Warning, scope line), console (control bar, scope line, honest empty state,
+  mobile hamburger), map globe (17,026 objects, CelesTrak GP active, provenance +
+  legend, flagged 5 / critical 0), methodology/about/donate all clean. Zero
+  overflow, zero page errors, zero vertical rule lines or AI-design tropes.
+- Shipped (Thu rotation = performance + code cleanup): Latin-only font subsets
+  (ADR-027). The `@fontsource` weight-level imports pulled every subset each
+  family ships (Poppins: latin/latin-ext/devanagari; IBM Plex Mono:
+  latin/latin-ext/cyrillic/cyrillic-ext/vietnamese), but the site renders only
+  Latin. `Base.astro` now imports `latin-<weight>` + `latin-ext-<weight>` per
+  weight (latin-ext kept as a safety net for extended-Latin catalog names),
+  dropping the unused scripts. Emitted font files: **50 / 864 KB → 28 / 300 KB**
+  (−564 KB, −65%); the critical CSS loses the dead `@font-face` rules. No type,
+  weight, token, or copy change.
+- Tested: build passes; local eval after the change **77/0/0 clean**; visual
+  check confirmed Poppins display/body and IBM Plex Mono figures render
+  identically (middle-dot title intact, no fallback/tofu). Vercel preview fetched
+  and the eval run against it before merge.
+- Not run: nothing — build, live eval, and the visual check all ran.
+- Still watching: PR #8 (12-26 Saturday /api/gp hardening) is open and conflicts
+  with main — left for Zane (not opened by this run). Node drift harmless
+  (runtime-rewrite holds). Carryover cleanup candidate: the check-only
+  `node:zlib` type error in gp.ts (add @types/node); build unaffected.
+
 ## 2026-12-30 — Wed (SEO + AEO: llms.txt)
 
 - Build: passes (runtime-rewrite emits nodejs22.x). Latest production deploy

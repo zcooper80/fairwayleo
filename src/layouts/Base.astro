@@ -1,13 +1,24 @@
 ---
 // Base.astro — the document shell. Real HTML per route for SEO (CLAUDE.md section 5).
 // Self-hosts Poppins (300/400/500/600/700) and IBM Plex Mono (400/500) via @fontsource.
-import '@fontsource/poppins/300.css';
-import '@fontsource/poppins/400.css';
-import '@fontsource/poppins/500.css';
-import '@fontsource/poppins/600.css';
-import '@fontsource/poppins/700.css';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/500.css';
+// Latin only (latin + latin-ext). The site's copy is English and the catalog
+// designators are Latin, so the devanagari, cyrillic, and vietnamese subsets the
+// default imports pull in are never rendered. Importing the subset CSS directly
+// drops those @font-face rules and their font files from the build.
+import '@fontsource/poppins/latin-300.css';
+import '@fontsource/poppins/latin-ext-300.css';
+import '@fontsource/poppins/latin-400.css';
+import '@fontsource/poppins/latin-ext-400.css';
+import '@fontsource/poppins/latin-500.css';
+import '@fontsource/poppins/latin-ext-500.css';
+import '@fontsource/poppins/latin-600.css';
+import '@fontsource/poppins/latin-ext-600.css';
+import '@fontsource/poppins/latin-700.css';
+import '@fontsource/poppins/latin-ext-700.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-ext-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import '@fontsource/ibm-plex-mono/latin-ext-500.css';
 import '../styles/tokens.css';
 import '../styles/global.css';
 import SiteHeader from '../components/SiteHeader.astro';
