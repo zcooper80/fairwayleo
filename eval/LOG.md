@@ -6,6 +6,49 @@ never as a pass.
 
 ---
 
+## 2027-01-01 — Fri (feature: shareable screening setup in the URL)
+
+- Build: passes (runtime-rewrite emits nodejs22.x). Latest production deploy
+  `dpl_FdsmRZQadjPGRcUMr5z5kQzpzDU9` (commit a986298, #14) **READY** on the live
+  HEAD. Live site updating normally.
+- Live eval (`https://fairwayleo.com`): **77 PASS, 0 WARN, 0 FAIL — clean**
+  (unchanged from 12-31). No FAILs to fix.
+- Visual check RAN on the live site (the Vercel security checkpoint did not
+  challenge the headless browser this run). All six routes at 390 and 1280,
+  light and dark: home hero + caliper (DEMO Warning, scope line), console
+  (control bar, sort caret, scope line, honest empty state, mobile hamburger,
+  17,018 real objects), map globe (17,018 objects, CelesTrak GP active,
+  provenance + legend, flagged 11 / critical 0), methodology/about/donate all
+  clean. Zero horizontal overflow, zero page errors, zero vertical rule lines or
+  AI-design tropes at every width/theme (checked programmatically too).
+- Shipped (Fri rotation = feature): shareable screening setup in the URL
+  (ADR-028). The console now writes the four screening parameters (fleet,
+  threshold km, screen km, window h) to the query string on every screen
+  (`history.replaceState`) and reads them back on load: a shared link or bookmark
+  pre-fills the controls and auto-runs the screen once the catalog is ready (the
+  `screen` message queues behind `init`, so satrecs build first). Incoming values
+  are validated — fleet must be a known group id, each number clamped to its
+  input range (threshold 1–50, screen 5–100, window 1–72) — so a stale or
+  hand-edited link cannot push the engine out of bounds. Added a "Copy link"
+  button beside Export CSV (shown once a screen completes) that copies the URL
+  and briefly confirms. Carries parameters only, never a sort/filter/hidden set,
+  so no result can be suppressed by a link (§7 intact). Client-side only: no
+  dependency, no API/data change, nothing stored, no screening/readings change
+  (so no methodology copy change). Reversible.
+- Tested: build passes; local `astro dev` browser run on real CelesTrak data — a
+  shared link pre-filled and auto-screened (7 events, 17 primaries); bogus /
+  out-of-range params clamped (fleet→stations default, threshold 999→50, screen
+  abc→25, window −4→1); a manual Screen updated the URL; Copy link wrote the full
+  URL to the clipboard and the button confirmed then restored; 0 page errors.
+  Local eval after the change 76/0/0 (the single WARN is the sitemap check firing
+  against a localhost base — the sitemap lists production URLs — not from this
+  change). Vercel preview eval run before merge.
+- Not run: nothing — build, live eval, and the live visual check all ran.
+- Still watching: PR #8 (12-26 Saturday /api/gp hardening) is open and conflicts
+  with main — left for Zane (not opened by this run). Node drift harmless
+  (runtime-rewrite holds). Carryover cleanup candidate: the check-only
+  `node:zlib` type error in gp.ts (add @types/node); build unaffected.
+
 ## 2026-12-31 — Thu (performance + code cleanup: Latin-only font subsets)
 
 - Build: passes (runtime-rewrite emits nodejs22.x). Latest production deploy

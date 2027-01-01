@@ -40,6 +40,7 @@ const description =
       <button class="run" id="run" type="submit">Screen</button>
       <p class="bar__status" id="bar-status" role="status" aria-live="polite">Loading catalog…</p>
       <span id="src-badge" class="badge" hidden>DEMO DATA</span>
+      <button type="button" id="copylink" class="export" hidden aria-label="Copy a shareable link to this screening setup">Copy link</button>
       <button type="button" id="export" class="export" hidden aria-label="Download the current screening results as a CSV file">Export CSV</button>
     </form>
 
@@ -92,7 +93,7 @@ const description =
 </Base>
 
 <script>
-  import { loadCatalog, loadFleet } from '../lib/catalog';
+  import { loadCatalog, loadFleet, FLEET_GROUPS } from '../lib/catalog';
   import { fmtKm, fmtTca, STATE_LABEL } from '../lib/format';
   import { caliperSvg } from '../lib/caliper';
   import { approachChart } from '../lib/chart';
@@ -130,6 +131,7 @@ const description =
       sortEvents();
       renderRows();
       $('export').toggleAttribute('hidden', events.length === 0);
+      $('copylink').toggleAttribute('hidden', !lastScreen); // the setup is shareable even with zero events
       if (events.length) selectRow(0);
       else { selected = -1; showEmptyDetail(); }
     } else if (m.type === 'detail') {
@@ -376,8 +378,7 @@ const description =
   }, 1000);
 
   // run a screen
-  $('controls').addEventListener('submit', (e) => {
-    e.preventDefault();
+  function runScreen() {
     if (!records.length) return;
     const thr = +(($('threshold') as HTMLInputElement).value) || 5;
     const scr = +(($('screen') as HTMLInputElement).value) || 25;
@@ -385,10 +386,61 @@ const description =
     if (!fleet.length) { $('bar-status').textContent = 'Fleet is empty for this group. Try another fleet or check your connection.'; return; }
     const fleetLabel = ($('fleet') as HTMLSelectElement).selectedOptions[0]?.text ?? '';
     lastScreen = { thr, scr, win, fleetLabel, fleetCount: fleet.length };
+    syncUrl(); // the address bar now names this exact setup, so it can be shared or bookmarked
     $('export').setAttribute('hidden', ''); // hide stale export until the new results land
+    $('copylink').setAttribute('hidden', '');
     $('crit-alert').textContent = ''; // drop any prior critical alert while this screen runs
     $('bar-status').textContent = 'Screening… 0%';
     worker.postMessage({ type: 'screen', primaries: fleet, thresholdKm: thr, screenKm: scr, windowH: win });
+  }
+  $('controls').addEventListener('submit', (e) => { e.preventDefault(); runScreen(); });
+
+  // ---- shareable screening setup via the URL -----------------------------------
+  // The fleet, threshold, screen distance, and window are written to the query
+  // string on every screen, so a link (or bookmark) reopens the console on that
+  // exact setup and runs it. This carries the screening parameters only; it never
+  // hides, filters, or reorders a result, so the alert layer stays intact (§7).
+  function syncUrl() {
+    if (!lastScreen) return;
+    const p = new URLSearchParams();
+    p.set('fleet', ($('fleet') as HTMLSelectElement).value);
+    p.set('threshold', String(lastScreen.thr));
+    p.set('screen', String(lastScreen.scr));
+    p.set('window', String(lastScreen.win));
+    history.replaceState(null, '', `${location.pathname}?${p.toString()}`);
+  }
+
+  const FLEET_IDS = new Set(FLEET_GROUPS.map((g) => g.id));
+  function clampInt(v: string | null, min: number, max: number): number | null {
+    if (v == null) return null;
+    const n = parseInt(v, 10);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
+  }
+  // Read a shared setup from the URL into the controls. Returns true when the URL
+  // carried one (so the caller knows to run the screen once the catalog is ready).
+  function applyUrlParams(): boolean {
+    const p = new URLSearchParams(location.search);
+    let any = false;
+    const f = p.get('fleet');
+    if (f && FLEET_IDS.has(f)) { ($('fleet') as HTMLSelectElement).value = f; any = true; }
+    const ranges: [string, number, number][] = [['threshold', 1, 50], ['screen', 5, 100], ['window', 1, 72]];
+    for (const [id, min, max] of ranges) {
+      const c = clampInt(p.get(id), min, max);
+      if (c != null) { ($(id) as HTMLInputElement).value = String(c); any = true; }
+    }
+    return any;
+  }
+
+  $('copylink').addEventListener('click', async () => {
+    const btn = $('copylink');
+    try {
+      await navigator.clipboard.writeText(location.href);
+      const prev = btn.textContent;
+      btn.textContent = 'Link copied';
+      window.setTimeout(() => { btn.textContent = prev; }, 1600);
+    } catch {
+      $('bar-status').textContent = 'Could not copy the link. Copy the address bar instead.';
+    }
   });
 
   // ---- CSV export of the current screening results -----------------------------
@@ -459,13 +511,15 @@ const description =
   $('fleet').addEventListener('change', resolveFleet);
 
   (async () => {
+    const wantScreen = applyUrlParams(); // a shared link pre-fills the controls before the fleet resolves
     const cat = await loadCatalog();
     records = cat.records;
     provenance = cat.provenance;
     $('src-badge').toggleAttribute('hidden', !cat.provenance.synthetic);
     worker.postMessage({ type: 'init', records });
     fleet = await loadFleet(cat, ($('fleet') as HTMLSelectElement).value);
-    $('bar-status').textContent = `${records.length} objects from ${cat.provenance.source}. ${fleet.length} in fleet. Set parameters and Screen.`;
+    $('bar-status').textContent = `${records.length} objects from ${cat.provenance.source}. ${fleet.length} in fleet. ${wantScreen ? 'Screening the shared setup…' : 'Set parameters and Screen.'}`;
+    if (wantScreen) runScreen(); // the 'screen' message queues behind 'init', so satrecs are ready first
   })();
 
   window.addEventListener('beforeunload', () => {
