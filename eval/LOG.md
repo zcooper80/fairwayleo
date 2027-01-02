@@ -6,6 +6,46 @@ never as a pass.
 
 ---
 
+## 2027-01-02 — Sat (data layer: true upstream retrieval time in provenance)
+
+- Build: passes (runtime-rewrite emits nodejs22.x). Latest production deploy
+  `dpl_BkTHf8Ev22GzSZHSScAZWyrGfSTJ` (commit 28cbbd2, #15) **READY** on the live
+  HEAD. Live site updating normally.
+- Live eval (`https://fairwayleo.com`): **77 PASS, 0 WARN, 0 FAIL — clean**
+  (unchanged from 01-01). No FAILs to fix.
+- Visual check RAN on the live site (the Vercel security checkpoint did not
+  challenge the headless browser this run). All six routes at 390 and 1280,
+  light and dark (24 combinations): home hero + caliper (DEMO Warning, scope
+  line), console (control bar, sort caret, scope line, honest empty state,
+  17,003 real objects, mobile hamburger), map globe (17,003 objects, CelesTrak
+  GP active, provenance + legend + retrieval time), methodology/about/donate all
+  clean. Zero horizontal overflow, zero page errors, zero vertical rule lines or
+  AI-design tropes at every width/theme (checked programmatically too).
+- Shipped (Sat rotation = data-layer robustness): the shown retrieval time is now
+  the true upstream fetch, not the page-load time (ADR-029). `/api/gp` caches
+  CelesTrak at the edge for 6 h (plus a day of stale-while-revalidate), but the
+  client stamped `provenance.fetchedAt` with its own fetch time, so a cache hit
+  read as "retrieved just now" — an inflated freshness claim on a risk surface
+  (§2). The proxy now sets an `x-fairway-retrieved` header (the moment it really
+  pulled CelesTrak) that is cached alongside the body; `catalog.ts` reads it for
+  `provenance.fetchedAt` and the cache meta, falling back to now only when absent
+  (dev server). Success body contract unchanged (no `/api/gp`/widget/embed
+  break). One honest methodology sentence explains what the shown time means.
+  Synthetic DEMO path untouched.
+- Tested: build passes; dev endpoint returns the header with real data
+  (`group=stations`, 18 records, ISS first, EPOCH 2027-01-02); a browser
+  same-origin fetch reads the header value back exactly as `catalog.ts` does; the
+  heavy `active` set that times out in the sandbox still degrades cleanly to the
+  labelled synthetic set; local eval after the change **76/0/0** (the lone WARN
+  is the sitemap check firing against a localhost base, not from this change).
+  Vercel preview eval run before merge.
+- Not run: nothing — build, live eval, and the live visual check all ran.
+- Still watching: PR #8 (12-26 Saturday /api/gp shape-check + timeout) is open and
+  conflicts with main — left for Zane (not opened by this run); its ADR-022 number
+  also collides with the merged ADR-022. Node drift harmless (runtime-rewrite
+  holds). Carryover cleanup candidate: the check-only `node:zlib` type error in
+  gp.ts (add @types/node); build unaffected.
+
 ## 2027-01-01 — Fri (feature: shareable screening setup in the URL)
 
 - Build: passes (runtime-rewrite emits nodejs22.x). Latest production deploy

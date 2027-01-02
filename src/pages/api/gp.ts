@@ -36,6 +36,14 @@ export const GET: APIRoute = async ({ url }) => {
     // cache at the edge for 6 h, serve stale for a day while revalidating
     const cacheControl = 'public, s-maxage=21600, stale-while-revalidate=86400';
 
+    // Stamp the moment this function actually pulled CelesTrak. Because this
+    // header is cached at the edge alongside the body, a cache HIT carries the
+    // ORIGINAL upstream fetch time, not the time the visitor loaded the page.
+    // The client shows this so the "Retrieved" time reflects when the catalog
+    // was really read from CelesTrak (it can be a cached copy a few hours old),
+    // never an inflated "just now" (DATA.md provenance contract, §2).
+    const retrievedAt = new Date().toISOString();
+
     // In production (Vercel) gzip to stay under the serverless response limit.
     // In dev, return plain JSON so the local dev server handles encoding cleanly.
     if (import.meta.env.PROD) {
@@ -46,12 +54,17 @@ export const GET: APIRoute = async ({ url }) => {
           'content-encoding': 'gzip',
           'vary': 'accept-encoding',
           'cache-control': cacheControl,
+          'x-fairway-retrieved': retrievedAt,
         },
       });
     }
     return new Response(body, {
       status: 200,
-      headers: { 'content-type': 'application/json', 'cache-control': cacheControl },
+      headers: {
+        'content-type': 'application/json',
+        'cache-control': cacheControl,
+        'x-fairway-retrieved': retrievedAt,
+      },
     });
   } catch {
     return new Response(JSON.stringify({ error: 'fetch failed' }), {

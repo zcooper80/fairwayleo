@@ -50,13 +50,13 @@ async function readCached(group: string): Promise<OmmRecord[] | null> {
   } catch { return null; }
 }
 
-async function writeCached(group: string, records: OmmRecord[]): Promise<void> {
+async function writeCached(group: string, records: OmmRecord[], retrievedAt: string): Promise<void> {
   try {
     const cache = await caches.open(CACHE_NS);
     await cache.put(url(group), new Response(JSON.stringify(records), {
       headers: { 'content-type': 'application/json' },
     }));
-    const meta: CacheMeta = { fetchedAt: new Date().toISOString(), count: records.length, url: url(group) };
+    const meta: CacheMeta = { fetchedAt: retrievedAt, count: records.length, url: url(group) };
     localStorage.setItem(metaKey(group), JSON.stringify(meta));
   } catch { /* cache is best-effort; a failure here is not fatal */ }
 }
@@ -104,10 +104,15 @@ export async function loadCatalog(opts: LoadOptions = {}): Promise<Catalog> {
     if (!res.ok) throw new Error(`CelesTrak responded ${res.status}`);
     const records = (await res.json()) as OmmRecord[];
     if (!Array.isArray(records) || records.length === 0) throw new Error('empty catalog');
-    await writeCached(group, records);
+    // Prefer the server's stamp of when CelesTrak was actually read. The proxy
+    // caches at the edge, so this response may be a copy pulled hours ago; the
+    // header travels with it and keeps the shown retrieval time honest. Fall
+    // back to now only when the header is absent (e.g. the dev server).
+    const retrievedAt = res.headers.get('x-fairway-retrieved') ?? new Date().toISOString();
+    await writeCached(group, records, retrievedAt);
     return {
       records,
-      provenance: { source: `CelesTrak GP (${group})`, url: url(group), fetchedAt: new Date().toISOString(), count: records.length, synthetic: false },
+      provenance: { source: `CelesTrak GP (${group})`, url: url(group), fetchedAt: retrievedAt, count: records.length, synthetic: false },
     };
   } catch {
     // offline or blocked: fall back to a slightly-stale cache if we have one,
